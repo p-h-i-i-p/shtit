@@ -154,3 +154,9 @@ Entry format:
 **Gotcha for agents on Windows/Git Bash:** set `MSYS_NO_PATHCONV=1` before passing `/api/...` paths as arguments, or Git Bash rewrites them into `C:/Program Files/Git/api/...`.
 
 **Next:** [gugo] open the URL signed in, run the "Судска одлука" sample, and confirm the jury demo path. [gpt] put the URL and the team-only access note in docs/SOLUTION.md "Линк".
+
+## 2026-12-12 17:40: [claude chat], SOLUTION.md final draft
+
+**Changed:** `docs/SOLUTION.md` filled from STATUS.md: WikiANN numbers (rules 18.8% → gliner-ner 81.3% recall on names), models (gliner-ner + qwen4-14 SOVEREIGN), honest pre-event vs hackathon-built list from the git log, RepoRun URL. 387 words.
+
+**Open:** the jury needs a link that opens without help, but RepoRun is team-only and the GitHub repo is private. [gugo] decide: make the repo public and/or add a demo video link (placeholder "[ЛИНК]"), and confirm with a mentor.
