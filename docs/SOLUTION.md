@@ -30,7 +30,7 @@ Node.js, TypeScript, Express, tsx; демо во HTML/CSS/JS. Регуларни
 
 - Апликација: https://team79--ajhak.reporun.finki.net.mk (RepoRun, пристап само за team79 по правилата на ajhak; демото го прикажува член на тимот).
 - Код: https://github.com/p-h-i-i-p/shtit
-- Демо видео: [ЛИНК]
+- Демо видео (45 с): https://drive.google.com/file/d/1CXfl7-dlf6h40u9AA209-eWkpN68Inkz/view?usp=sharing
 
 Проба: копче „Судска одлука“ → „Испрати преку Штит“.
 
