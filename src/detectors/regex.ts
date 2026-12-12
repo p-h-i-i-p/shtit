@@ -13,6 +13,11 @@ interface Rule {
 }
 
 const TAX_HINT = /(ЕДБ|EDB|даночен|даночниот|даночна|МК\s?$|MK\s?$)/i;
+// "4030998123456 (ЕДБ)": the label can also come right after the number
+const TAX_HINT_AFTER = /^\s*[(\[]?\s*(?:ЕДБ|EDB)(?!\p{L})/iu;
+// An explicitly labelled ЕМБГ is masked even when the checksum fails (a typo is still someone's ID).
+const EMBG_LABEL = /(?:ЕМБГ|EMBG|матичен\s+број)\s*[:.\-]?\s*$/iu;
+const PLATE_CODES_LATIN = ["sk", "oh", "bt", "ku", "te", "pp", "st", "ko", "gv", "ve", "ka", "sr", "pe", "ki", "de", "ge", "ne", "ra", "su", "be", "kp", "kr", "ks", "mb", "db", "dk", "kc", "vi"];
 
 const rules: Rule[] = [
   // IBAN first (it contains long digit runs we don't want eaten by other rules)
@@ -21,11 +26,19 @@ const rules: Rule[] = [
     re: new RegExp(`${NOT_DIGIT_BEFORE}MK\\s?\\d{2}(?:\\s?\\d){15}${NOT_DIGIT_AFTER}`, "giu"),
     validate: (m) => isValidIban(m),
   },
-  // 13-digit numbers: ЕМБГ if the checksum + date work, otherwise ЕДБ if there's a tax hint nearby
+  // Foreign IBANs (DE89 3704 0044 ...), mod-97 checked; MK is handled above
+  {
+    type: "IBAN",
+    re: new RegExp(`${NOT_DIGIT_BEFORE}(?!MK)[A-Z]{2}\\d{2}(?:\\s?[A-Z0-9]){11,30}${NOT_DIGIT_AFTER}`, "gu"),
+    validate: (m) => isValidIban(m),
+  },
+  // 13-digit numbers (also written DDMMYYY-RRBBBK): ЕМБГ if the checksum + date work or it is labelled ЕМБГ,
+  // otherwise ЕДБ if there's a tax hint nearby
   {
     type: "ЕМБГ",
-    re: new RegExp(`${NOT_DIGIT_BEFORE}\\d{13}${NOT_DIGIT_AFTER}`, "gu"),
-    validate: (m) => isValidEmbg(m),
+    re: new RegExp(`${NOT_DIGIT_BEFORE}\\d{7}-?\\d{6}${NOT_DIGIT_AFTER}`, "gu"),
+    validate: (m, text, i) =>
+      isValidEmbg(m.replace("-", "")) || EMBG_LABEL.test(text.slice(Math.max(0, i - 20), i)),
   },
   {
     type: "ЕДБ",
@@ -34,7 +47,7 @@ const rules: Rule[] = [
       const digits = m.replace(/\D/g, "");
       if (isValidEmbg(digits) && !/^(МК|MK)/.test(m.trim())) return false;
       const before = text.slice(Math.max(0, i - 25), i);
-      return /^(МК|MK)/.test(m.trim()) || TAX_HINT.test(before);
+      return /^(МК|MK)/.test(m.trim()) || TAX_HINT.test(before) || TAX_HINT_AFTER.test(text.slice(i + m.length));
     },
   },
   {
@@ -55,13 +68,23 @@ const rules: Rule[] = [
   },
   {
     type: "ЕМАИЛ",
-    re: /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g,
+    // Unicode-aware: "тест@example.mk" and Cyrillic domains are emails too
+    re: /[\p{L}\p{N}._%+-]+@[\p{L}\p{N}.-]+\.\p{L}{2,}/gu,
   },
   // Plates: SK 1234 AB / СК-1234-АБ / OH 123 AB (Latin or Cyrillic)
   {
     type: "РЕГИСТАРСКА",
     re: new RegExp(
       `${NOT_DIGIT_BEFORE}(?:SK|СК|OH|ОХ|BT|БТ|KU|КУ|TE|ТЕ|PP|ПП|ST|СТ|KO|КО|GV|ГВ|VE|ВЕ|KA|КА|SR|СР|PE|ПЕ|KI|КИ|DE|ДЕ|GE|ГЕ|NE|НЕ|RA|РА|SU|СУ|BE|БЕ|KP|КП|KR|КР|KS|КС|MB|МБ|DB|ДБ|DK|ДК|KC|КЧ|ВИ|VI)[\\s-]?\\d{3,4}[\\s-]?[A-ZА-Ш]{2}${NOT_DIGIT_AFTER}`,
+      "gu",
+    ),
+  },
+  // Lowercase Latin plates as typed in chats: "sk-1234-ab", "sk1234ab". Hyphens or nothing only:
+  // with spaces it would also match prose like "te 100 km".
+  {
+    type: "РЕГИСТАРСКА",
+    re: new RegExp(
+      `${NOT_DIGIT_BEFORE}(?:${PLATE_CODES_LATIN.join("|")})(?:-\\d{3,4}-|\\d{3,4})[a-z]{2}${NOT_DIGIT_AFTER}`,
       "gu",
     ),
   },
@@ -88,7 +111,7 @@ export function detectRegex(text: string): Span[] {
 // "Име Презиме" where the surname has a typical Macedonian suffix.
 const UP = "[А-ЯЃЅЈЉЊЌЏ]";
 const LO = "[а-шѓѕјљњќџ]";
-const SURNAME_SUFFIX = "(?:ски|ска|цки|цка|шки|шка|ов|ова|ев|ева|ин|ина|иќ|иќка|ич|ај)";
+export const SURNAME_SUFFIX = "(?:ски|ска|цки|цка|шки|шка|ов|ова|ев|ева|ин|ина|иќ|иќка|ич|ај)";
 const NAME_RE = new RegExp(
   `(?<!\\p{L})${UP}${LO}+\\s+${UP}${LO}*${SURNAME_SUFFIX}(?!\\p{L})`,
   "gu",

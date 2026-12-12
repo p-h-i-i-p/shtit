@@ -178,7 +178,11 @@ const why = (err = "") => /LLM (\d{3})/.exec(err)?.[1] ?? (/timeout/i.test(err) 
 function showAnswerMeta(d) {
   const parts = (d.attempts ?? []).filter((a) => !a.ok).map((a) =>
     `<span class="tag fail">${esc(a.model)} зафатен (${esc(why(a.error))}${a.retries ? `, ${a.retries}× повторно` : ""})</span>`);
-  if (d.answeredBy) {
+  // detector down -> the gateway skipped every cloud target (fail closed)
+  if (d.detectorFailed) parts.unshift(`<span class="tag fail">детекторот не одговори</span>`);
+  if (d.answeredBy && d.detectorFailed) {
+    parts.push(`одговор од <span class="tag local">${esc(d.answeredBy.model)} · локален модел</span> (облакот е прескокнат)`);
+  } else if (d.answeredBy) {
     const by = d.answeredBy, ok = (d.attempts ?? []).find((a) => a.ok);
     const where = by.local ? "локален модел, на овој лаптоп" : "облак";
     const retry = ok?.retries ? ` · по ${ok.retries}× повторно` : "";
@@ -191,7 +195,7 @@ $("btnMask").onclick = () => busy(async () => { show(await post("/api/mask")); c
 $("btnChat").onclick = () => busy(async () => {
   clearAnswer("…");
   const d = await post("/api/chat");
-  if (d.error) { clearAnswer("Грешка: " + d.error); showAnswerMeta(d); return; }
+  if (d.error) { if (d.spans) show(d); clearAnswer("Грешка: " + d.error); showAnswerMeta(d); return; }
   show(d);
   showAnswer(d.answer);
   showAnswerMeta(d);

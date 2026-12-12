@@ -7,9 +7,12 @@ const PRIORITY: Record<Span["source"], number> = { regex: 3, llm: 2, heuristic: 
 const len = (s: Span) => s.end - s.start;
 
 /**
- * Drop overlapping spans. Checksum-validated regex spans always win; between llm and heuristic
+ * Resolve overlapping spans. Checksum-validated regex spans always win; between llm and heuristic
  * spans the longer one wins (the LLM's "Охрид" must not knock out "бул. ... 58, Битола"),
  * and the llm span wins only on equal length.
+ * A span fully inside a winner is dropped. A span that only partly overlaps a winner keeps the part
+ * sticking out ("Марија Petrovska-x@y.mk": the email wins, "Марија" is still masked), so no detected
+ * character is ever left in clear text.
  */
 export function resolveOverlaps(spans: Span[]): Span[] {
   const isRegex = (s: Span) => (s.source === "regex" ? 1 : 0);
@@ -18,9 +21,37 @@ export function resolveOverlaps(spans: Span[]): Span[] {
   );
   const kept: Span[] = [];
   for (const s of sorted) {
-    if (!kept.some((k) => s.start < k.end && k.start < s.end)) kept.push(s);
+    const hits = kept.filter((k) => s.start < k.end && k.start < s.end).sort((a, b) => a.start - b.start);
+    if (!hits.length) {
+      kept.push(s);
+      continue;
+    }
+    // uncovered remainders of s, trimmed of spaces/punctuation at the edges
+    let cursor = s.start;
+    const pieces: [number, number][] = [];
+    for (const h of hits) {
+      if (h.start > cursor) pieces.push([cursor, h.start]);
+      cursor = Math.max(cursor, h.end);
+    }
+    if (cursor < s.end) pieces.push([cursor, s.end]);
+    for (let [a, b] of pieces) {
+      while (a < b && /[^\p{L}\p{N}]/u.test(s.text[a - s.start])) a++;
+      while (b > a && /[^\p{L}\p{N}]/u.test(s.text[b - 1 - s.start])) b--;
+      if (b - a < 2) continue;
+      kept.push({ ...s, start: a, end: b, text: s.text.slice(a - s.start, b - s.start) });
+    }
   }
   return kept.sort((a, b) => a.start - b.start);
+}
+
+/** Placeholder numbers already present in the input ("пишува [ИМЕ_1]"), so ours never collide with them. */
+function takenPlaceholders(text: string): Set<string> {
+  const taken = new Set<string>();
+  for (const m of text.matchAll(PH_RE)) {
+    const type = ALIAS_TO_TYPE.get(m[2].toUpperCase());
+    if (type) taken.add(`${type}_${Number(m[4])}`);
+  }
+  return taken;
 }
 
 export function applyMask(text: string, spans: Span[]): MaskResult {
@@ -28,6 +59,7 @@ export function applyMask(text: string, spans: Span[]): MaskResult {
   const map: Record<string, string> = {};
   const byValue = new Map<string, string>(); // same value -> same placeholder
   const counters: Record<string, number> = {};
+  const taken = takenPlaceholders(text);
 
   let out = "";
   let cursor = 0;
@@ -35,7 +67,8 @@ export function applyMask(text: string, spans: Span[]): MaskResult {
     const key = `${s.type}::${s.text}`;
     let ph = byValue.get(key);
     if (!ph) {
-      counters[s.type] = (counters[s.type] ?? 0) + 1;
+      do counters[s.type] = (counters[s.type] ?? 0) + 1;
+      while (taken.has(`${s.type}_${counters[s.type]}`));
       ph = `[${s.type}_${counters[s.type]}]`;
       byValue.set(key, ph);
       map[ph] = s.text;
@@ -56,8 +89,11 @@ export async function mask(
   let llmError: string | undefined;
 
   if (opts.detector) {
+    // the detector only needs context for names/addresses: values the regex layer already found are
+    // replaced before the text leaves the machine (entities are then located in the original text)
+    const forDetector = applyMask(text, spans).masked;
     try {
-      spans.push(...(await detectLlm(text, opts.detector)));
+      spans.push(...(await detectLlm(text, opts.detector, forDetector)));
       llmUsed = true;
     } catch (e) {
       llmError = (e as Error).message;
@@ -95,7 +131,7 @@ const ALIAS_RE = [...ALIAS_TO_TYPE.keys()]
 // [ИМЕ_1]  (ИМЕ 1)  `IME-1`  ИМЕ1  [ име_1 ]  **IME_1**  — wrappers [] () `` are consumed;
 // * / ** are left in place so markdown bold/italic survives ("**Марија Петровска**").
 const PH_RE = new RegExp(
-  String.raw`(?:([\[(\x60])\s*)?(?<![\p{L}\p{N}])(${ALIAS_RE})([_\- ]?)(\d+)(?!\p{N})(?:\s*([\])\x60]))?`,
+  String.raw`(?:([\[(\x60])\s*)?(?<![\p{L}\p{N}])(${ALIAS_RE})([_\- ]?)(\d+)(?![\p{L}\p{N}])(?:\s*([\])\x60]))?`,
   "giu",
 );
 const PAIRS: Record<string, string> = { "[": "]", "(": ")", "`": "`" };

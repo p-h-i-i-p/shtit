@@ -33,6 +33,7 @@ export async function chat(
     res = await fetch(`${cfg.baseUrl.replace(/\/$/, "")}/chat/completions`, {
       method: "POST",
       signal: ctrl.signal,
+      redirect: "error", // never let raw text follow a redirect to another host
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${cfg.apiKey}`,
@@ -51,8 +52,11 @@ export async function chat(
   }
   try {
     if (!res.ok) throw new LlmError(`LLM ${res.status}: ${(await res.text()).slice(0, 300)}`, res.status);
-    const data = (await res.json()) as { choices: { message: { content: string } }[] };
-    return data.choices[0]?.message?.content ?? "";
+    const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };
+    const content = data.choices?.[0]?.message?.content;
+    // a 200 with no text is a failure, so the fallback chain moves on instead of returning ""
+    if (!content?.trim()) throw new LlmError("LLM returned an empty answer", -2);
+    return content;
   } catch (e) {
     if ((e as Error).name === "AbortError") throw new LlmError(`LLM timeout after ${opts.timeoutMs ?? 60_000} ms`, -1);
     throw e;

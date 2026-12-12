@@ -1,6 +1,7 @@
 import type { Span, EntityType } from "../types.js";
-import { chat, type ChatMessage, type LlmConfig } from "../llm.js";
-import { CITIES } from "./regex.js";
+import { chat, LlmError, type ChatMessage, type LlmConfig } from "../llm.js";
+import { CITIES, SURNAME_SUFFIX } from "./regex.js";
+import { FIRST_NAMES } from "./names.js";
 
 const SYSTEM = `Ти си детектор на лични податоци за македонски текст.
 Најди ги САМО:
@@ -35,17 +36,34 @@ export function isPlausibleLlmEntity(type: EntityType, text: string): boolean {
   if (CITY_SET.has(text)) return false;
   if (INSTITUTIONS_EXACT.has(text) || INSTITUTION_PREFIXES.some((p) => text.startsWith(p))) return false;
   if (/\p{N}/u.test(text) && type !== "АДРЕСА") return false; // digits belong to the regex layer
-  if (/^\p{Ll}/u.test(text) && !(type === "АДРЕСА" && /^(?:ул\.|улица|бул\.|булевар)/.test(text))) return false;
+  if (/^\p{Ll}/u.test(text) && !(type === "АДРЕСА" && /^(?:ул\.|улица|бул\.|булевар)/.test(text)) && !isLowercaseName(type, text))
+    return false;
   if (type === "АДРЕСА" && !/\s/.test(text)) return false; // a single word is a place, not an address
   return true;
 }
 
+// "потпис: шејла тестова": people do type names in lowercase. Keep a lowercase ИМЕ only when it has 2+ words
+// and looks like a name (Macedonian surname suffix or a known first name), so "акутен бронхитис" still goes.
+const LOWER_SURNAME_RE = new RegExp(`${SURNAME_SUFFIX}$`, "u");
+function isLowercaseName(type: EntityType, text: string): boolean {
+  if (type !== "ИМЕ") return false;
+  const words = text.split(/\s+/);
+  if (words.length < 2 || !words.every((w) => /^\p{L}+(?:-\p{L}+)?$/u.test(w))) return false;
+  const cap = (w: string) => w[0].toUpperCase() + w.slice(1);
+  return LOWER_SURNAME_RE.test(words.at(-1)!) || FIRST_NAMES.has(cap(words[0]));
+}
+
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-export async function detectLlm(text: string, cfg: LlmConfig): Promise<Span[]> {
+/**
+ * Asks the detector for names/addresses. `sendText` is what actually leaves the machine (the caller
+ * pre-masks structured values in it); returned entities are located in the original `text`.
+ * Throws on any failure, including unparseable output, so callers can tell "nothing found" from "detector broken".
+ */
+export async function detectLlm(text: string, cfg: LlmConfig, sendText = text): Promise<Span[]> {
   const raw = await chat(
     cfg,
-    [{ role: "system", content: SYSTEM }, ...FEW_SHOT, { role: "user", content: text }],
+    [{ role: "system", content: SYSTEM }, ...FEW_SHOT, { role: "user", content: sendText }],
     { json: true, timeoutMs: 45_000 },
   );
 
@@ -54,11 +72,12 @@ export async function detectLlm(text: string, cfg: LlmConfig): Promise<Span[]> {
     // some models wrap JSON in ```json fences
     parsed = JSON.parse(raw.replace(/^```(?:json)?\s*|\s*```$/g, ""));
   } catch {
-    return [];
+    throw new LlmError(`detector returned invalid JSON: ${raw.slice(0, 80)}`, -3);
   }
+  if (!Array.isArray(parsed?.entities)) throw new LlmError("detector JSON has no entities array", -3);
 
   const spans: Span[] = [];
-  for (const e of parsed.entities ?? []) {
+  for (const e of parsed.entities) {
     const type = e.type as EntityType;
     const needle = (e.text ?? "").trim();
     if (!ALLOWED.includes(type) || needle.length < 2) continue;
