@@ -4,6 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Штит · Заштита на лични податоци</title>
+<link rel="icon" type="image/png" href="/favicon.png" />
 <style>
   /* Concept: redaction. Dark desk, white paper documents, one amber accent; personal data turns into black redaction bars. */
   :root {
@@ -24,13 +25,13 @@
   [hidden] { display:none !important; }
   .nest { border-radius:max(calc(var(--r) - var(--p)), 0px); }
   html { scroll-behavior:auto; }
-  body { margin:0; font:15px/1.55 var(--sans); color:var(--chrome); color-scheme:dark; min-height:100vh;
+  body { margin:0; font:15px/1.55 var(--sans); color:var(--chrome); color-scheme:dark; min-height:100vh; background:#0A0E27; }
+  body::before { content:""; position:fixed; inset:0; z-index:-1; pointer-events:none; transform:translateZ(0);
     background:
       radial-gradient(900px 520px at 92% -8%, rgba(167,139,250,.16), transparent 62%),
       radial-gradient(800px 520px at -6% 30%, rgba(147,197,253,.10), transparent 64%),
       radial-gradient(1000px 600px at 50% 110%, rgba(165,180,252,.08), transparent 60%),
-      linear-gradient(165deg, #0A0E27 0%, #141128 42%, #1E1C21 100%);
-    background-attachment:fixed; }
+      linear-gradient(165deg, #0A0E27 0%, #141128 42%, #1E1C21 100%); }
   button, select, textarea { font:inherit; color:inherit; }
   :focus-visible { outline:2px solid var(--cyan); outline-offset:2px; }
   .skip { position:absolute; left:-999px; top:6px; background:var(--amber); color:#111; padding:6px 10px; border-radius:var(--r); z-index:5; }
@@ -40,10 +41,10 @@
   /* header */
   header .wrap { display:flex; align-items:center; gap:14px; height:58px; }
   .brand { display:flex; align-items:center; gap:10px; }
-  .seal { width:30px; height:30px; border-radius:6px; background:var(--amber); color:#141417; display:grid; place-items:center; font:800 18px/1 var(--serif); box-shadow:0 0 0 3px rgba(167,139,250,.2); }
+  .logo { width:30px; height:30px; display:block; filter:drop-shadow(0 4px 12px rgba(167,139,250,.35)); }
   .brand h1 { margin:0; font:700 19px/1 var(--sans); letter-spacing:.02em; }
   .brand span { font-size:13px; color:var(--chrome-2); }
-  #modeBadge { margin-left:auto; display:inline-flex; align-items:center; gap:8px; font-size:13px; color:var(--chrome-2); border:1px solid rgba(255,255,255,.1); border-radius:999px; padding:6px 14px; background:rgba(255,255,255,.04); backdrop-filter:blur(8px); white-space:nowrap; max-width:60%; overflow:hidden; text-overflow:ellipsis; }
+  #modeBadge { margin-left:auto; display:inline-flex; align-items:center; gap:8px; font-size:13px; color:var(--chrome-2); border:1px solid rgba(255,255,255,.1); border-radius:999px; padding:6px 14px; background:rgba(255,255,255,.04);  white-space:nowrap; max-width:60%; overflow:hidden; text-overflow:ellipsis; }
   #modeBadge::before { content:""; width:7px; height:7px; border-radius:50%; background:var(--chrome-3); flex:none; }
   #modeBadge.sovereign::before { background:var(--cyan); box-shadow:0 0 0 3px rgba(147,197,253,.18); }
   #modeBadge.cloud::before { background:var(--amber); }
@@ -52,23 +53,34 @@
   .intro { display:grid; grid-template-columns:1.05fr 1fr; gap:48px; align-items:center; padding:36px 0 40px; }
   .kicker { display:inline-block; font-size:12px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:var(--tan); margin-bottom:14px; }
   .intro h2 { margin:0 0 14px; font:700 44px/1.08 var(--serif); letter-spacing:-.01em; color:#F6F4EF; text-wrap:balance; }
-  .intro h2 em { font-style:normal; background:linear-gradient(transparent 62%, rgba(167,139,250,.5) 62%); }
+  .intro h2 em { font-style:normal; white-space:nowrap; background:linear-gradient(transparent 60%, rgba(167,139,250,.45) 60%); -webkit-box-decoration-break:clone; box-decoration-break:clone; padding:0 .08em; }
   .intro p { margin:0 0 22px; color:var(--chrome-2); font-size:16.5px; max-width:52ch; }
   .facts { display:flex; flex-wrap:wrap; gap:8px 18px; margin:20px 0 0; padding:0; list-style:none; color:var(--chrome-2); font-size:13.5px; }
   .facts li { display:flex; align-items:center; gap:8px; }
   .facts li::before { content:""; width:6px; height:6px; background:var(--cyan-m); border-radius:1px; transform:rotate(45deg); }
 
-  /* animated specimen */
-  .specimen { --r:14px; --p:8px; position:relative; background:var(--paper); color:var(--ink); border-radius:var(--r); padding:26px 28px 22px; font:16px/1.85 var(--serif); box-shadow:0 30px 60px -20px rgba(0,0,0,.6), 0 0 0 1px rgba(255,255,255,.04); transform:rotate(-1.2deg); }
+  /* animated specimen: scan -> found -> covered -> swapped (driven by JS, see runSpecimen) */
+  .specimen { --r:14px; --p:8px; position:relative; overflow:hidden; background:var(--paper); color:var(--ink); border-radius:var(--r); padding:26px 28px 26px; font:16px/1.95 var(--serif); box-shadow:0 30px 60px -20px rgba(0,0,0,.6), 0 0 0 1px rgba(255,255,255,.04); transition:opacity .4s; }
+  .specimen.fading { opacity:.25; }
   .specimen::before { content:""; position:absolute; inset:var(--p); border:1px solid var(--rule); border-radius:max(calc(var(--r) - var(--p)), 0px); pointer-events:none; }
-  .specimen .hd { font:700 11px/1 var(--sans); letter-spacing:.14em; color:var(--ink-3); text-transform:uppercase; display:flex; justify-content:space-between; margin-bottom:12px; }
-  .specimen .stamp { position:absolute; right:18px; bottom:14px; font:800 12px/1 var(--sans); letter-spacing:.14em; color:var(--bad); border:2px solid var(--bad); padding:6px 8px; border-radius:4px; transform:rotate(-8deg); opacity:0; animation:stamp 7s infinite; }
-  .r { position:relative; white-space:nowrap; }
-  .r::after { content:""; position:absolute; left:-2px; right:-2px; top:.2em; bottom:.12em; background:var(--bar); border-radius:3px; transform-origin:left; transform:scaleX(0); animation:bar 7s infinite; animation-delay:calc(var(--d) * .35s); }
-  .r .tok { position:absolute; left:0; top:.2em; z-index:1; font:600 12px/1.7 var(--mono); color:#F4F1EA; background:linear-gradient(90deg, #C4B5FD, #93C5FD); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; padding:0 4px; opacity:0; animation:tok 7s infinite; animation-delay:calc(var(--d) * .35s); }
-  @keyframes bar { 0%,12% { transform:scaleX(0); } 20%,82% { transform:scaleX(1); } 92%,100% { transform:scaleX(0); } }
-  @keyframes tok { 0%,22% { opacity:0; } 28%,80% { opacity:1; } 88%,100% { opacity:0; } }
-  @keyframes stamp { 0%,40% { opacity:0; transform:rotate(-8deg) scale(1.3); } 46%,82% { opacity:.9; transform:rotate(-8deg) scale(1); } 90%,100% { opacity:0; } }
+  .specimen .hd { font:700 11px/1 var(--sans); letter-spacing:.14em; color:var(--ink-3); text-transform:uppercase; display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; }
+  .specimen .found-count { font:700 11px/1 var(--sans); letter-spacing:.04em; text-transform:none; color:#5B21B6; background:#EDE9FE; border-radius:999px; padding:5px 10px; font-variant-numeric:tabular-nums; }
+  .specimen .scan { position:absolute; left:0; right:0; top:0; height:56px; pointer-events:none; opacity:0;
+    background:linear-gradient(180deg, transparent, rgba(167,139,250,.18) 70%, rgba(167,139,250,.75) 98%, transparent); }
+  .specimen.scanning .scan { animation:scan 1.5s cubic-bezier(.45,0,.55,1) both; }
+  @keyframes scan { 0% { opacity:0; transform:translateY(-56px); } 12% { opacity:1; } 88% { opacity:1; } 100% { opacity:0; transform:translateY(var(--h, 200px)); } }
+  .r { white-space:nowrap; }
+  .r .orig { position:relative; border-radius:3px; transition:background-color .25s, box-shadow .25s; }
+  .r.found .orig { background:rgba(167,139,250,.22); box-shadow:inset 0 -2px 0 #A78BFA; }
+  .r .orig::after { content:""; position:absolute; inset:.18em -2px .1em; background:var(--bar); border-radius:3px; transform:scaleX(0); transform-origin:left; transition:transform .32s cubic-bezier(.6,0,.3,1); }
+  .r.covered .orig::after { transform:scaleX(1); }
+  .r .tok { display:none; }
+  .r.swapped .orig { display:none; }
+  .r.swapped .tok { display:inline-block; font:600 12.5px/1.5 var(--mono); color:#EEEAFE; padding:0 5px; border-radius:3px; border:1px solid transparent; vertical-align:baseline;
+    background:linear-gradient(var(--bar), var(--bar)) padding-box, linear-gradient(90deg, #C4B5FD, #93C5FD) border-box; animation:tokIn .3s cubic-bezier(.2,.7,.2,1) both; }
+  @keyframes tokIn { from { clip-path:inset(0 100% 0 0); } to { clip-path:inset(0 0 0 0); } }
+  .specimen .stamp { position:absolute; right:22px; bottom:16px; font:800 11px/1 var(--sans); letter-spacing:.16em; color:#5B21B6; border:2px solid #A78BFA; padding:6px 9px; border-radius:6px; text-transform:uppercase; opacity:0; transform:scale(1.25) rotate(-6deg); transition:opacity .2s, transform .35s cubic-bezier(.2,1.4,.4,1); }
+  .specimen.done .stamp { opacity:1; transform:scale(1) rotate(-6deg); }
 
   .cta { display:inline-flex; align-items:center; gap:10px; min-height:48px; padding:0 24px; border-radius:var(--pill); border:0; background:linear-gradient(135deg, #C4B5FD, #A78BFA); color:#1B1433; box-shadow:0 10px 30px -10px rgba(167,139,250,.75), inset 0 1px 0 rgba(255,255,255,.35); font-weight:700; font-size:15px; cursor:pointer; transition:transform .15s, background-color .15s; }
   .cta:hover { transform:translateY(-1px); box-shadow:0 14px 34px -10px rgba(167,139,250,.85), inset 0 1px 0 rgba(255,255,255,.35); }
@@ -78,7 +90,7 @@
   #workspace { scroll-margin-top:8px; }
   .toolbar { display:flex; align-items:center; gap:12px; flex-wrap:wrap; padding:16px 0; border-top:1px solid rgba(255,255,255,.06); }
   .group { --p:5px; --r:calc(var(--btn-h) / 2 + var(--p)); display:inline-flex; gap:4px; padding:4px; border:1px solid rgba(255,255,255,.08); border-radius:var(--r);
-    background:rgba(255,255,255,.04); backdrop-filter:blur(8px); }
+    background:rgba(255,255,255,.04);  }
   .btn { min-height:var(--btn-h); padding:0 18px; border-radius:var(--pill); border:1px solid transparent; background:transparent; color:var(--chrome); cursor:pointer; display:inline-flex; align-items:center; gap:8px; font-weight:600; font-size:14px; transition:background-color .15s, border-color .15s, transform .1s; }
   .btn:hover:not(:disabled) { background:rgba(255,255,255,.07); }
   .group .btn { border-radius:max(calc(var(--r) - var(--p)), 0px); }
@@ -88,8 +100,15 @@
   .btn.primary:hover:not(:disabled) { background:linear-gradient(135deg, #D4C8FE, #B69CFB); }
   .btn.small { min-height:30px; padding:0 13px; font-size:13px; background:#fff; color:var(--ink); border-color:var(--rule); border-radius:var(--pill); }
   .btn.small:hover:not(:disabled) { background:#E9E5DA; border-color:#CFC8B7; }
-  select.btn { border:1px solid rgba(255,255,255,.1); background:rgba(255,255,255,.04); padding-right:12px; }
-  select.btn option { color:#111; }
+  .menu-wrap { position:relative; }
+  .chev { width:15px; height:15px; transition:transform .2s; }
+  #sampleSelect[aria-expanded="true"] .chev { transform:rotate(180deg); }
+  .menu { --r:14px; --p:6px; position:absolute; z-index:20; top:calc(100% + 10px); right:0; min-width:220px; margin:0; padding:var(--p); list-style:none;
+    background:#fff; color:var(--ink); border-radius:var(--r); box-shadow:0 20px 50px -12px rgba(0,0,0,.55), 0 0 0 1px rgba(0,0,0,.06);
+    transform-origin:top right; animation:menuIn .16s cubic-bezier(.2,.8,.2,1); }
+  @keyframes menuIn { from { opacity:0; transform:translateY(-4px) scale(.98); } }
+  .menu li { padding:9px 12px; border-radius:max(calc(var(--r) - var(--p)), 0px); cursor:pointer; font-size:14px; font-weight:500; outline:none; }
+  .menu li:hover, .menu li:focus { background:#EDE9FE; color:#3B1C8C; }
   .sep { display:none; }
   .spinner { display:none; width:14px; height:14px; border-radius:50%; border:2px solid currentColor; border-right-color:transparent; animation:spin .8s linear infinite; }
   body.is-busy .btn[data-busy] .spinner { display:inline-block; }
@@ -140,7 +159,7 @@
   /* answer */
   #answerSection { margin-top:18px; }
   .answer-pane .pane-b { max-height:60vh; }
-  .restored-label { font:700 11px/1 var(--sans); letter-spacing:.06em; text-transform:uppercase; color:#fff; background:var(--bad); border-radius:999px; padding:6px 11px; }
+  .restored-label { font:700 11px/1 var(--sans); letter-spacing:.06em; text-transform:uppercase; color:#1B1433; background:linear-gradient(135deg, #C4B5FD, #A78BFA); border-radius:999px; padding:6px 11px; }
   .md { white-space:normal; }
   .md hr { border:0; border-top:1px solid var(--rule); margin:14px 0; }
   .md h3 { margin:12px 0 4px; font:700 18px var(--serif); }
@@ -157,7 +176,7 @@
   .tag.fail { border-color:#E9B3AD; color:var(--bad); }
 
   /* disclosures */
-  details.panel { margin-top:14px; border:1px solid rgba(255,255,255,.08); border-radius:var(--r); background:rgba(255,255,255,.035); backdrop-filter:blur(8px); }
+  details.panel { margin-top:14px; border:1px solid rgba(255,255,255,.08); border-radius:var(--r); background:rgba(255,255,255,.035);  }
   details.panel > summary { cursor:pointer; padding:12px 14px; font-weight:600; font-size:14px; color:var(--chrome); }
   details.panel > summary .count { font-weight:400; color:var(--chrome-3); }
   details.panel > div { padding:0 14px 14px; color:var(--chrome-2); }
@@ -172,7 +191,6 @@
   @media (max-width:980px) {
     .intro { grid-template-columns:1fr; gap:28px; padding-top:20px; }
     .intro h2 { font-size:34px; }
-    .specimen { transform:none; }
   }
   @media (max-width:900px) {
     header .wrap { height:auto; padding-top:10px; padding-bottom:10px; flex-wrap:wrap; }
@@ -185,7 +203,7 @@
   }
   @media (prefers-reduced-motion:reduce) {
     *, *::before, *::after { animation:none !important; transition:none !important; }
-    .r::after { transform:scaleX(1); } .r .tok { opacity:1; } .specimen .stamp { opacity:.9; }
+    .specimen .stamp { opacity:1; transform:rotate(-6deg); }
   }
 </style>
 </head>
@@ -193,7 +211,7 @@
 <a class="skip" href="#workspace">Прескокни до демото</a>
 <header>
   <div class="wrap">
-    <div class="brand"><div class="seal" aria-hidden="true">Ш</div><h1>Штит</h1><span>Заштита на лични податоци</span></div>
+    <div class="brand"><img class="logo" src="/shield.png" alt="" width="30" height="30" /><h1>Штит</h1><span>Заштита на лични податоци</span></div>
     <span id="modeBadge" role="status">Се вчитува конфигурацијата…</span>
   </div>
 </header>
@@ -212,9 +230,10 @@
         <li>Облакот се прескокнува ако детекторот падне</li>
       </ul>
     </div>
-    <figure class="specimen" aria-label="Пример: личните податоци во пресудата се прекриваат со ознаки" style="margin:0">
-      <div class="hd"><span>Основен суд Скопје II</span><span>К.бр. 1187/24</span></div>
-      Обвинетиот <span class="r" style="--d:1">Петар Ангеловски<span class="tok">[ИМЕ_1]</span></span>, со ЕМБГ <span class="r" style="--d:2">1203990451232<span class="tok">[ЕМБГ_1]</span></span>, со живеалиште на <span class="r" style="--d:3">ул. Никола Тесла бр. 14<span class="tok">[АДРЕСА_1]</span></span>, ја нападна оштетената <span class="r" style="--d:4">Ана Николовска<span class="tok">[ИМЕ_2]</span></span>, телефон <span class="r" style="--d:5">070 555 123<span class="tok">[ТЕЛЕФОН_1]</span></span>.
+    <figure class="specimen" id="specimen" aria-label="Пример: Штит ги наоѓа личните податоци во пресудата и ги заменува со ознаки" style="margin:0">
+      <div class="scan" aria-hidden="true"></div>
+      <div class="hd"><span>Основен суд Скопје II · К.бр. 1187/24</span><span class="found-count" id="specCount" aria-hidden="true">Пронајдени: 0</span></div>
+      Обвинетиот <span class="r"><span class="orig">Петар Ангеловски</span><span class="tok">[ИМЕ_1]</span></span>, со ЕМБГ <span class="r"><span class="orig">1203990451232</span><span class="tok">[ЕМБГ_1]</span></span>, со живеалиште на <span class="r"><span class="orig">ул. Никола Тесла бр. 14</span><span class="tok">[АДРЕСА_1]</span></span>, ја нападна оштетената <span class="r"><span class="orig">Ана Николовска</span><span class="tok">[ИМЕ_2]</span></span>, телефон <span class="r"><span class="orig">070 555 123</span><span class="tok">[ТЕЛЕФОН_1]</span></span>.
       <span class="stamp" aria-hidden="true">Маскирано</span>
     </figure>
   </section>
@@ -227,14 +246,16 @@
     </div>
     <div class="group">
       <button class="btn" id="btnCourt" type="button">Судска одлука</button>
-      <label class="visually-hidden" for="sampleSelect">Примери</label>
-      <select class="btn" id="sampleSelect">
-      <option value="">Примери…</option>
-      <option value="0">Барање до банка</option>
-      <option value="1">Белешка за пациент</option>
-      <option value="2">Возило и картичка</option>
-      <option value="3">Судска одлука</option>
-    </select>
+      <div class="menu-wrap">
+        <button class="btn" id="sampleSelect" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="sampleList">Примери
+          <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+        <ul class="menu" id="sampleList" role="listbox" aria-label="Примери" tabindex="-1" hidden>
+          <li role="option" data-i="0" tabindex="-1">Барање до банка</li>
+          <li role="option" data-i="1" tabindex="-1">Белешка за пациент</li>
+          <li role="option" data-i="2" tabindex="-1">Возило и картичка</li>
+          <li role="option" data-i="3" tabindex="-1">Судска одлука</li>
+        </ul>
+      </div>
     </div>
     <span id="status" role="status" aria-live="polite"></span>
   </div>
@@ -341,8 +362,57 @@ samples.push(COURT_SAMPLE);
 // ---- sample pickers: loading a sample clears any previous result ----
 function loadSample(text) { $("input").value = text; clearResults(); setView("edit"); $("input").focus(); }
 $("btnCourt").onclick = () => loadSample(COURT_SAMPLE);
-$("ctaTry").onclick = () => { loadSample(COURT_SAMPLE); $("workspace").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); $("btnMask").focus({ preventScroll: true }); };
-$("sampleSelect").onchange = (e) => { const i = e.target.value; if (i !== "") loadSample(samples[Number(i)]); e.target.value = ""; };
+const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
+// eased scroll (native smooth scrolling is uneven on some Windows setups)
+function smoothScrollTo(el, dur = 750) {
+  const y0 = scrollY, y1 = el.getBoundingClientRect().top + scrollY - 8;
+  if (REDUCED) { scrollTo(0, y1); return; }
+  const t0 = performance.now(), ease = (k) => (k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
+  const step = (t) => { const k = Math.min(1, (t - t0) / dur); scrollTo(0, y0 + (y1 - y0) * ease(k)); if (k < 1) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
+$("ctaTry").onclick = () => { loadSample(COURT_SAMPLE); smoothScrollTo($("workspace")); $("btnMask").focus({ preventScroll: true }); };
+// ---- "Примери" menu ----
+const menuBtn = $("sampleSelect"), menu = $("sampleList"), items = [...menu.querySelectorAll("li")];
+function openMenu() { menu.hidden = false; menuBtn.setAttribute("aria-expanded", "true"); items[0].focus(); }
+function closeMenu(refocus = true) { menu.hidden = true; menuBtn.setAttribute("aria-expanded", "false"); if (refocus) menuBtn.focus(); }
+menuBtn.onclick = () => (menu.hidden ? openMenu() : closeMenu());
+menuBtn.addEventListener("keydown", (e) => { if (e.key === "ArrowDown") { e.preventDefault(); openMenu(); } });
+menu.addEventListener("click", (e) => { const li = e.target.closest("li"); if (li) { closeMenu(); loadSample(samples[Number(li.dataset.i)]); } });
+menu.addEventListener("keydown", (e) => {
+  const i = items.indexOf(document.activeElement);
+  if (e.key === "ArrowDown") { e.preventDefault(); items[(i + 1) % items.length].focus(); }
+  else if (e.key === "ArrowUp") { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
+  else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); document.activeElement.click(); }
+  else if (e.key === "Escape" || e.key === "Tab") { closeMenu(e.key === "Escape"); }
+});
+document.addEventListener("click", (e) => { if (!menu.hidden && !e.target.closest(".menu-wrap")) closeMenu(false); });
+
+// ---- intro specimen: scan -> found -> covered -> swapped, loop ----
+(function runSpecimen() {
+  const spec = $("specimen"), rs = [...spec.querySelectorAll(".r")], count = $("specCount");
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const setAll = (cls, on) => rs.forEach((r) => r.classList.toggle(cls, on));
+  if (REDUCED) { setAll("swapped", true); spec.classList.add("done"); count.textContent = `Заменети: ${rs.length}`; return; }
+  (async function loop() {
+    while (true) {
+      spec.classList.remove("done", "fading"); ["found", "covered", "swapped"].forEach((c) => setAll(c, false));
+      count.textContent = "Пронајдени: 0";
+      await wait(700);
+      spec.style.setProperty("--h", `${spec.offsetHeight}px`);
+      spec.classList.remove("scanning"); void spec.offsetWidth; spec.classList.add("scanning");
+      for (let i = 0; i < rs.length; i++) { await wait(260); rs[i].classList.add("found"); count.textContent = `Пронајдени: ${i + 1}`; }
+      await wait(500);
+      for (const r of rs) { r.classList.add("covered"); await wait(170); }
+      await wait(350);
+      for (const r of rs) { r.classList.add("swapped"); await wait(140); }
+      count.textContent = `Заменети: ${rs.length}`;
+      spec.classList.add("done");
+      await wait(2800);
+      spec.classList.add("fading"); await wait(450);
+    }
+  })();
+})();
 
 // ---- runtime status (from /api/config: mode, detectors, targets; never URLs or keys) ----
 fetch("/api/config").then((r) => r.json()).then((c) => {
