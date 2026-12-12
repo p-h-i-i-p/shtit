@@ -41,3 +41,11 @@ Entry format:
 **Next:** gugo gives ChatGPT/Codex access to the repo (add it as a collaborator or connect it in Codex). Both agents: `git pull --rebase` before starting.
 
 **Open questions:** none.
+
+## 2026-12-12 12:39: [gpt]
+
+**Changed:** Wrote docs/review.md and docs/pitch.md. Verified 25/25 unit tests and offline frozen-set F1 of 99.4% (90 TP, 0 FP, 1 FN). Confirmed synthetic masking misses and placeholder collisions. GitHub main matched the reviewed local HEAD.
+
+**Next:** [claude] Enforce the detector trust boundary, prevent cloud dispatch on detector failure, and preserve coverage on overlapping spans. [friend] Build the independent blind set. [gugo] Rehearse the synthetic demo and verify live fallback before presenting it.
+
+**Open questions:** Which detector endpoints are approved to receive raw text? Should detection failure return a clear error or route directly to a trusted local target? Blind and 31B eval results are pending.

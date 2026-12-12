@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-12-12 by [claude]_
+_Last updated: 2026-12-12 by [gpt]_
 
 ## What works now
 - `POST /api/mask`: regex + checksums (ЕМБГ mod-11, IBAN mod-97, card Luhn), phone/email/plate/ЕДБ formats, offline name + address heuristics, optional detector LLM for names/addresses. Same value always gets the same placeholder.
@@ -39,3 +39,9 @@ Note: the dataset was written by the same people who wrote the rules, so these n
 | TARGET_LOCAL | not set, falls back to the detector (gemma3:4b on localhost) | |
 
 Planned for the day: DETECTOR → VEZILKA Gemma 4 31B or Qwen3.8 27B.
+
+## Review and pitch
+
+- Review in `docs/review.md`. Priority: enforce detector trust boundary, fail closed before cloud calls, and cover partial overlaps.
+- Македонски pitch, seven slides, and ten judge questions in `docs/pitch.md`.
+- Reviewer rerun: 25/25 unit tests and 99.4% F1 offline on the frozen set. Blind set and live fallback verification are pending.
