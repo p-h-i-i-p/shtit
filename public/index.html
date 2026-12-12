@@ -3,67 +3,213 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Штит — демо</title>
+<title>Штит · анонимизација на лични податоци</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:wght@500;600;700&family=Source+Sans+3:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap&subset=cyrillic" rel="stylesheet" />
 <style>
-  :root { --bg:#0f1115; --card:#181b22; --line:#2a2f3a; --text:#e7e9ee; --muted:#9aa3b2; --accent:#4f8cff; }
+  /* Design system: "Accessible & Ethical" / Trust & Authority (UI/UX Pro Max). Navy + gold, EB Garamond + Source Sans 3 (both with Cyrillic). */
+  :root {
+    --primary:#1E3A8A; --primary-2:#1E40AF; --on-primary:#fff;
+    --accent:#B45309; --accent-soft:#FEF3C7;
+    --bg:#F8FAFC; --fg:#0F172A; --card:#fff; --muted:#E9EEF5; --muted-fg:#475569; --border:#CBD5E1;
+    --ok:#166534; --ok-soft:#DCFCE7; --danger:#B91C1C; --danger-soft:#FEE2E2;
+    --radius:12px; --shadow:0 1px 2px rgba(15,23,42,.06), 0 4px 16px rgba(15,23,42,.05);
+    --serif:"EB Garamond", Georgia, "Times New Roman", serif;
+    --sans:"Source Sans 3", "Segoe UI", system-ui, sans-serif;
+    --mono:"JetBrains Mono", ui-monospace, Consolas, monospace;
+  }
   * { box-sizing:border-box; }
-  body { margin:0; font:15px/1.5 system-ui, sans-serif; background:var(--bg); color:var(--text); }
-  header { padding:20px 24px; border-bottom:1px solid var(--line); display:flex; align-items:center; gap:12px; }
-  header h1 { margin:0; font-size:20px; }
-  header span { color:var(--muted); font-size:14px; }
-  main { padding:24px; display:grid; gap:16px; grid-template-columns:1fr 1fr; max-width:1300px; margin:auto; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; }
-  .card h2 { margin:0 0 10px; font-size:13px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
-  textarea { width:100%; min-height:190px; background:#0b0d11; color:var(--text); border:1px solid var(--line); border-radius:8px; padding:12px; font:inherit; resize:vertical; }
-  .row { display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; }
-  button { background:var(--accent); color:white; border:0; border-radius:8px; padding:9px 14px; font:inherit; cursor:pointer; }
-  button.secondary { background:#2a2f3a; }
-  button:disabled { opacity:.5; cursor:wait; }
-  .out { white-space:pre-wrap; min-height:60px; }
-  mark { border-radius:4px; padding:0 3px; color:#0b0d11; }
-  .t-ЕМБГ,.t-ЕДБ { background:#ff8a8a; } .t-IBAN,.t-КАРТИЧКА { background:#ffc46b; }
-  .t-ТЕЛЕФОН,.t-ЕМАИЛ { background:#8be0a4; } .t-ИМЕ { background:#9cc3ff; }
-  .t-АДРЕСА { background:#d4a8ff; } .t-ОРГАНИЗАЦИЈА,.t-РЕГИСТАРСКА { background:#7fe3e0; }
-  .ph { background:#2a2f3a; color:#9cc3ff; border-radius:4px; padding:0 3px; font-family:ui-monospace,monospace; font-size:13px; }
-  table { width:100%; border-collapse:collapse; font-size:14px; }
-  td { border-top:1px solid var(--line); padding:6px 4px; }
-  td:first-child { font-family:ui-monospace,monospace; color:#9cc3ff; }
-  .meta { color:var(--muted); font-size:13px; margin-top:8px; }
+  html { -webkit-text-size-adjust:100%; }
+  body { margin:0; font:16px/1.55 var(--sans); background:var(--bg); color:var(--fg); }
+  a { color:var(--primary); }
+  .skip { position:absolute; left:-999px; top:8px; background:var(--primary); color:#fff; padding:8px 12px; border-radius:8px; z-index:10; }
+  .skip:focus { left:8px; }
+  :focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+
+  /* ---- top bar ---- */
+  .topbar { background:var(--primary); color:var(--on-primary); }
+  .topbar-inner { max-width:1280px; margin:auto; padding:14px 24px; display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
+  .brand { display:flex; align-items:center; gap:10px; }
+  .brand svg { width:30px; height:30px; flex:none; }
+  .brand h1 { margin:0; font:700 28px/1 var(--serif); letter-spacing:.01em; }
+  .brand small { display:block; font:500 13px/1.2 var(--sans); opacity:.85; margin-top:3px; }
+  #modeBadge { margin-left:auto; display:inline-flex; align-items:center; gap:8px; font-size:14px; font-weight:600; padding:7px 12px; border-radius:999px; background:rgba(255,255,255,.12); color:#fff; border:1px solid rgba(255,255,255,.25); }
+  #modeBadge:empty { display:none; }
+  #modeBadge::before { content:""; width:8px; height:8px; border-radius:50%; background:#FCD34D; }
+  #modeBadge.sovereign::before { background:#4ADE80; }
+
+  /* ---- hero ---- */
+  .hero { max-width:1280px; margin:auto; padding:28px 24px 8px; display:grid; grid-template-columns:1.4fr 1fr; gap:24px; align-items:end; }
+  .hero h2 { margin:0 0 8px; font:600 34px/1.15 var(--serif); color:var(--primary); text-wrap:balance; }
+  .hero p { margin:0; color:var(--muted-fg); max-width:62ch; }
+  .stats { display:grid; grid-template-columns:repeat(2, 1fr); gap:12px; }
+  .stat { background:var(--card); border:1px solid var(--border); border-radius:var(--radius); padding:12px 14px; box-shadow:var(--shadow); }
+  .stat b { display:block; font:700 26px/1.1 var(--serif); color:var(--primary); }
+  .stat span { font-size:13px; color:var(--muted-fg); }
+
+  /* ---- pipeline ---- */
+  .pipeline { max-width:1280px; margin:16px auto 0; padding:0 24px; display:flex; gap:8px; flex-wrap:wrap; list-style:none; }
+  .pipeline li { display:flex; align-items:center; gap:8px; font-size:14px; font-weight:600; color:var(--muted-fg); background:var(--muted); border-radius:999px; padding:6px 12px; }
+  .pipeline li .n { display:inline-grid; place-items:center; width:22px; height:22px; border-radius:50%; background:var(--primary); color:#fff; font-size:12px; }
+  .pipeline li.sep { background:none; padding:0; }
+
+  /* ---- layout ---- */
+  main { max-width:1280px; margin:auto; padding:20px 24px 48px; display:grid; gap:20px; grid-template-columns:1fr 1fr; }
   .full { grid-column:1 / -1; }
-  .md { white-space:normal; }
-  .md hr { border:0; border-top:1px solid var(--line); margin:12px 0; }
-  .md h3 { margin:10px 0 4px; font-size:15px; }
+  .card { background:var(--card); border:1px solid var(--border); border-radius:var(--radius); padding:20px; box-shadow:var(--shadow); min-width:0; }
+  .card-h { display:flex; align-items:center; gap:10px; margin:0 0 12px; }
+  .card-h h2 { margin:0; font:600 21px/1.2 var(--serif); color:var(--fg); }
+  .card-h .step { display:inline-grid; place-items:center; width:26px; height:26px; border-radius:8px; background:var(--primary); color:#fff; font:700 14px var(--sans); flex:none; }
+  .card-h .hint { margin-left:auto; font-size:13px; color:var(--muted-fg); display:flex; align-items:center; gap:6px; }
+  .card-h svg { width:16px; height:16px; }
+
+  label.lbl { display:block; font-weight:600; font-size:14px; margin-bottom:6px; color:var(--muted-fg); }
+  textarea { width:100%; min-height:200px; background:#fff; color:var(--fg); border:1px solid var(--border); border-radius:10px; padding:14px; font:16px/1.6 var(--sans); resize:vertical; transition:border-color .15s, box-shadow .15s; }
+  textarea:focus { outline:none; border-color:var(--primary); box-shadow:0 0 0 3px rgba(30,58,138,.18); }
+
+  .actions { display:flex; gap:10px; margin-top:14px; flex-wrap:wrap; align-items:center; }
+  button { font:600 15px/1 var(--sans); min-height:44px; padding:0 18px; border-radius:10px; border:1px solid transparent; cursor:pointer; display:inline-flex; align-items:center; gap:8px; transition:background-color .15s, border-color .15s, transform .1s; }
+  button:active:not(:disabled) { transform:translateY(1px); }
+  button:disabled { opacity:.55; cursor:progress; }
+  #btnChat { background:var(--accent); color:#fff; }
+  #btnChat:hover:not(:disabled) { background:#92400E; }
+  #btnMask { background:var(--primary); color:#fff; }
+  #btnMask:hover:not(:disabled) { background:var(--primary-2); }
+  button.secondary { background:#fff; color:var(--primary); border-color:var(--border); }
+  button.secondary:hover:not(:disabled) { border-color:var(--primary); background:#F1F5FF; }
+  .spacer { flex:1; }
+  .spinner { display:none; width:16px; height:16px; border-radius:50%; border:2px solid rgba(255,255,255,.45); border-top-color:#fff; animation:spin .8s linear infinite; }
+  body.is-busy #btnChat .spinner, body.is-busy #btnMask .spinner { display:inline-block; }
+  #status { font-size:14px; color:var(--muted-fg); min-height:1em; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+
+  .out { white-space:pre-wrap; min-height:72px; font-size:15.5px; line-height:1.7; overflow-wrap:anywhere; }
+  .out:empty::before { content:attr(data-empty); color:#64748B; }
+  #results[aria-busy="true"] .out:not(:empty) { opacity:.55; transition:opacity .2s; }
+
+  /* detected spans: colour + underline + type label on hover (not colour alone) */
+  mark { border-radius:4px; padding:1px 3px; color:var(--fg); border-bottom:2px solid currentColor; }
+  .t-ЕМБГ,.t-ЕДБ { background:#FEE2E2; color:#991B1B; } .t-IBAN,.t-КАРТИЧКА { background:#FEF3C7; color:#92400E; }
+  .t-ТЕЛЕФОН,.t-ЕМАИЛ { background:#DCFCE7; color:#166534; } .t-ИМЕ { background:#DBEAFE; color:#1E3A8A; }
+  .t-АДРЕСА { background:#EDE9FE; color:#5B21B6; } .t-ОРГАНИЗАЦИЈА,.t-РЕГИСТАРСКА { background:#CCFBF1; color:#115E59; }
+  .legend { display:flex; flex-wrap:wrap; gap:6px; margin-top:12px; }
+  .legend mark { font-size:12.5px; font-weight:600; }
+  .ph { background:#E0E7FF; color:var(--primary); border:1px solid #C7D2FE; border-radius:6px; padding:1px 5px; font:500 13.5px var(--mono); white-space:nowrap; }
+
+  .meta { color:var(--muted-fg); font-size:14px; margin-top:12px; padding-top:10px; border-top:1px dashed var(--border); }
+  .meta:empty { display:none; }
+
+  table { width:100%; border-collapse:collapse; font-size:15px; }
+  td { border-top:1px solid var(--muted); padding:8px 6px; vertical-align:top; overflow-wrap:anywhere; }
+  tr:first-child td { border-top:0; }
+  td:first-child { font:500 13.5px var(--mono); color:var(--primary); white-space:nowrap; width:1%; padding-right:16px; }
+  #map:empty::before { content:"Мапата ќе се појави по маскирање."; color:#64748B; font-size:15px; }
+  .local-note { display:flex; gap:8px; align-items:center; font-size:13px; color:var(--ok); background:var(--ok-soft); border-radius:8px; padding:6px 10px; margin-bottom:10px; }
+  .local-note svg { width:15px; height:15px; flex:none; }
+
+  .md { white-space:normal; font-size:16px; line-height:1.7; }
+  .md hr { border:0; border-top:1px solid var(--border); margin:14px 0; }
+  .md h3 { margin:12px 0 4px; font:600 19px var(--serif); color:var(--primary); }
   .md ul { margin:4px 0; padding-left:22px; }
-  .blank { background:#ffd84d; color:#0b0d11; border-radius:4px; padding:0 3px; cursor:text; outline:none; }
-  .blank:hover { box-shadow:0 0 0 2px #ffe68a; }
-  .blank.editing { background:#fff3b0; box-shadow:0 0 0 2px #ffd84d; }
-  .blank.filled { background:#8be0a4; cursor:pointer; }
-  .note { margin-top:10px; font-size:13px; color:#ffd84d; }
-  .note.done { color:#8be0a4; }
-  .tag { display:inline-block; border-radius:4px; padding:0 5px; font-size:12px; background:#2a2f3a; color:var(--text); }
-  .tag.local { background:#1f3b2a; color:#8be0a4; } .tag.sovereign { background:#3a2f12; color:#ffd27a; }
-  #modeBadge { margin-left:auto; font-size:13px; padding:3px 8px; } .tag.cloud { background:#1f2c45; color:#9cc3ff; } .tag.fail { background:#3b1f1f; color:#ff8a8a; }
-  @media (max-width:900px){ main{grid-template-columns:1fr;} }
+  .answer-wrap { max-width:80ch; }
+  .blank { background:var(--accent-soft); color:#78350F; border:1px dashed var(--accent); border-radius:6px; padding:0 4px; cursor:text; outline:none; }
+  .blank:hover { background:#FDE68A; }
+  .blank.editing { background:#fff; box-shadow:0 0 0 3px rgba(180,83,9,.25); border-style:solid; }
+  .blank.filled { background:var(--ok-soft); color:var(--ok); border:1px solid #86EFAC; cursor:pointer; }
+  .note { margin-top:12px; font-size:14px; font-weight:600; color:#92400E; background:var(--accent-soft); border-radius:8px; padding:8px 12px; display:inline-block; }
+  .note[hidden] { display:none; }
+  .note.done { color:var(--ok); background:var(--ok-soft); }
+
+  .tag { display:inline-block; border-radius:999px; padding:2px 9px; font-size:13px; font-weight:600; background:var(--muted); color:var(--fg); }
+  .tag.local { background:var(--ok-soft); color:var(--ok); }
+  .tag.sovereign { background:#E0E7FF; color:var(--primary); }
+  .tag.cloud { background:#E0F2FE; color:#075985; }
+  .tag.fail { background:var(--danger-soft); color:var(--danger); }
+
+  footer { max-width:1280px; margin:auto; padding:0 24px 32px; color:var(--muted-fg); font-size:13px; }
+
+  @media (max-width:960px) { main, .hero { grid-template-columns:1fr; } .hero h2 { font-size:28px; } }
+  @media (max-width:520px) { .stat b { font-size:21px; } .stats { grid-template-columns:1fr 1fr; } button { flex:1 1 auto; justify-content:center; } .spacer { display:none; } }
+  @media (prefers-reduced-motion:reduce) { *, *::before, *::after { animation:none !important; transition:none !important; } }
 </style>
 </head>
 <body>
-<header><h1>🛡️ Штит</h1><span>личните податоци остануваат дома — до моделот оди само маскиран текст</span><span id="modeBadge" class="tag"></span></header>
-<main>
-  <section class="card full">
-    <h2>1 · Оригинален текст (корисник)</h2>
-    <textarea id="input">Здраво, јас сум Марија Петровска, ЕМБГ 1503995455124, живеам на ул. Партизански Одреди бр. 21, Скопје. Мојата сметка е MK07 2501 2000 0058 984, а телефон 070 123 456. Напиши ми барање до банката за одложено плаќање на кредитот, и спомни дека фирмата Петровски Транс ДООЕЛ (ЕДБ 4030998123456) ќе гарантира.</textarea>
-    <div class="row">
-      <button id="btnMask">Маскирај</button>
-      <button id="btnChat">Испрати преку Штит →</button>
-      <button class="secondary" id="btnSample">Друг пример</button>
-      <button class="secondary" id="btnCourt">Судска одлука</button>
+<a class="skip" href="#input">Прескокни до текстот</a>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6l7-3z" fill="rgba(255,255,255,.12)"/><path d="M9 12l2 2 4-4"/></svg>
+      <div><h1>Штит</h1><small>Анонимизација на лични податоци за македонски текст</small></div>
     </div>
+    <span id="modeBadge" role="status"></span>
+  </div>
+</header>
+
+<section class="hero" aria-label="За Штит">
+  <div>
+    <h2>Личните податоци остануваат дома. До моделот оди само маскиран текст.</h2>
+    <p>Штит ги наоѓа имињата, адресите, ЕМБГ, IBAN и телефоните во судски одлуки и документи, ги заменува со ознаки пред повикот кон јазичниот модел, и ги враќа вистинските вредности само локално.</p>
+  </div>
+  <div class="stats">
+    <div class="stat"><b>18,8% → 81,3%</b><span>опфат на имиња (WikiANN mk): правила → gliner-ner</span></div>
+    <div class="stat"><b>mod-11 · mod-97</b><span>контролни суми за ЕМБГ и IBAN</span></div>
+  </div>
+</section>
+
+<ol class="pipeline" aria-label="Тек на обработка">
+  <li><span class="n">1</span>Текст</li><li class="sep" aria-hidden="true">→</li>
+  <li><span class="n">2</span>Детекција</li><li class="sep" aria-hidden="true">→</li>
+  <li><span class="n">3</span>Маскирање</li><li class="sep" aria-hidden="true">→</li>
+  <li><span class="n">4</span>Одговор + враќање</li>
+</ol>
+
+<main>
+  <section class="card full" aria-labelledby="h-in">
+    <div class="card-h"><span class="step">1</span><h2 id="h-in">Оригинален текст</h2><span class="hint">Сите примери се синтетички</span></div>
+    <label class="lbl" for="input">Внесете или изберете пример</label>
+    <textarea id="input">Здраво, јас сум Марија Петровска, ЕМБГ 1503995455124, живеам на ул. Партизански Одреди бр. 21, Скопје. Мојата сметка е MK07 2501 2000 0058 984, а телефон 070 123 456. Напиши ми барање до банката за одложено плаќање на кредитот, и спомни дека фирмата Петровски Транс ДООЕЛ (ЕДБ 4030998123456) ќе гарантира.</textarea>
+    <div class="actions">
+      <button id="btnChat" type="button"><span class="spinner" aria-hidden="true"></span>Испрати преку Штит</button>
+      <button id="btnMask" type="button"><span class="spinner" aria-hidden="true"></span>Само маскирај</button>
+      <span class="spacer"></span>
+      <button class="secondary" id="btnCourt" type="button">Судска одлука</button>
+      <button class="secondary" id="btnSample" type="button">Друг пример</button>
+    </div>
+    <div id="status" role="status" aria-live="polite"></div>
   </section>
-  <section class="card"><h2>2 · Што пронајде Штит</h2><div id="highlighted" class="out"></div><div id="meta" class="meta"></div></section>
-  <section class="card"><h2>3 · Што гледа моделот</h2><div id="masked" class="out"></div></section>
-  <section class="card"><h2>Мапа (останува локално)</h2><table id="map"></table></section>
-  <section class="card"><h2>4 · Одговор со вратени вредности</h2><div id="answer" class="out md"></div><div id="unfilledNote" class="note" hidden></div><div id="answerMeta" class="meta"></div></section>
+
+  <div id="results" class="full" style="display:contents">
+  <section class="card" aria-labelledby="h-found">
+    <div class="card-h"><span class="step">2</span><h2 id="h-found">Што пронајде Штит</h2></div>
+    <div id="highlighted" class="out" data-empty="Притиснете „Само маскирај“ или „Испрати преку Штит“."></div>
+    <div class="legend" aria-label="Легенда">
+      <mark class="t-ИМЕ">Име</mark><mark class="t-АДРЕСА">Адреса</mark><mark class="t-ЕМБГ">ЕМБГ / ЕДБ</mark><mark class="t-IBAN">IBAN / картичка</mark><mark class="t-ТЕЛЕФОН">Телефон / е-пошта</mark><mark class="t-РЕГИСТАРСКА">Регистарска</mark>
+    </div>
+    <div id="meta" class="meta"></div>
+  </section>
+
+  <section class="card" aria-labelledby="h-masked">
+    <div class="card-h"><span class="step">3</span><h2 id="h-masked">Што гледа моделот</h2>
+      <span class="hint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg>без лични податоци</span></div>
+    <div id="masked" class="out" data-empty="Тука ќе се појави маскираниот текст."></div>
+  </section>
+
+  <section class="card" aria-labelledby="h-map">
+    <div class="card-h"><h2 id="h-map">Мапа на ознаки</h2></div>
+    <div class="local-note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6l7-3z"/></svg>Останува локално. Никогаш не се праќа до моделот.</div>
+    <table id="map"></table>
+  </section>
+
+  <section class="card" aria-labelledby="h-ans">
+    <div class="card-h"><span class="step">4</span><h2 id="h-ans">Одговор со вратени вредности</h2></div>
+    <div class="answer-wrap"><div id="answer" class="out md" data-empty="Одговорот на моделот, со вистинските вредности вратени локално."></div></div>
+    <div id="unfilledNote" class="note" hidden></div>
+    <div id="answerMeta" class="meta"></div>
+  </section>
+  </div>
 </main>
+<footer>Штит · АЈ ХАК 2026 · team79 · модели: gliner-ner и qwen4-14 преку VEZILKA LiteLLM</footer>
 <script>
 const $ = (id) => document.getElementById(id);
 const esc = (s) => s.replace(/[&<>]/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;" }[c]));
@@ -124,9 +270,17 @@ async function post(url) {
   const r = await fetch(url, { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ text: $("input").value }) });
   return r.json();
 }
-async function busy(fn) {
+async function busy(fn, label = "Се обработува…") {
   document.querySelectorAll("button").forEach((b) => (b.disabled = true));
-  try { await fn(); } finally { document.querySelectorAll("button").forEach((b) => (b.disabled = false)); }
+  document.body.classList.add("is-busy");
+  $("status").textContent = label;
+  $("results").setAttribute("aria-busy", "true");
+  try { await fn(); } finally {
+    document.querySelectorAll("button").forEach((b) => (b.disabled = false));
+    document.body.classList.remove("is-busy");
+    $("status").textContent = "";
+    $("results").removeAttribute("aria-busy");
+  }
 }
 // ---- answer: basic markdown + the model's own blanks ([Внесете ...]) highlighted and editable ----
 // Same rule as findUnfilled() in src/shield.ts: brackets with a letter inside, not a markdown link.
@@ -224,15 +378,15 @@ function showAnswerMeta(d) {
   $("answerMeta").innerHTML = parts.join(" → ") + (d.ms != null ? ` · ${(d.ms / 1000).toFixed(1)} s` : "");
 }
 
-$("btnMask").onclick = () => busy(async () => { show(await post("/api/mask")); clearAnswer(); });
+$("btnMask").onclick = () => busy(async () => { show(await post("/api/mask")); clearAnswer(); }, "Барам лични податоци…");
 $("btnChat").onclick = () => busy(async () => {
-  clearAnswer("…");
+  clearAnswer("Моделот одговара на маскираниот текст…");
   const d = await post("/api/chat");
   if (d.error) { if (d.spans) show(d); clearAnswer("Грешка: " + d.error); showAnswerMeta(d); return; }
   show(d);
   showAnswer(d.answer);
   showAnswerMeta(d);
-});
+}, "Маскирам и го прашувам моделот…");
 </script>
 </body>
 </html>

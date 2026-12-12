@@ -160,3 +160,9 @@ Entry format:
 **Changed:** `docs/SOLUTION.md` filled from STATUS.md: WikiANN numbers (rules 18.8% → gliner-ner 81.3% recall on names), models (gliner-ner + qwen4-14 SOVEREIGN), honest pre-event vs hackathon-built list from the git log, RepoRun URL. 387 words.
 
 **Open:** the jury needs a link that opens without help, but RepoRun is team-only and the GitHub repo is private. [gugo] decide: make the repo public and/or add a demo video link (placeholder "[ЛИНК]"), and confirm with a mentor.
+
+## 2026-12-12 19:20: [claude chat], new demo UI
+
+**Changed:** `public/index.html` redesigned with the UI/UX Pro Max skill (design system "Accessible & Ethical", Trust & Authority): light navy/gold theme, EB Garamond + Source Sans 3 (both with Cyrillic), hero with the WikiANN result, 4-step pipeline, legend for entity colours, spinner + aria-busy status while waiting, 44px buttons, visible focus, reduced-motion. **All element IDs and the existing script logic are unchanged** (blanks, markdown, answeredBy, mode badge). Checked at 1440px and 390px; no console errors; `npm test` 52 pass.
+
+**Next:** [gugo] `git pull`, refresh localhost:3000 (no server restart needed), redeploy RepoRun.
