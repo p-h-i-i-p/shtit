@@ -14,7 +14,7 @@ user ◄──────────────── restore([ИМЕ_1] → 
 ```bash
 npm install
 cp .env.example .env      # set the detector + target models
-npm test                  # 11 tests, no LLM needed
+npm test                  # unit tests, no LLM needed
 npm run eval              # P/R/F1 on eval/dataset.json (add -- --llm to include the detector LLM)
 npm run dev               # http://localhost:3000
 ```

@@ -34,6 +34,7 @@ Without any LLM configured, `/api/mask` still works. `/api/chat` needs at least 
 | Path | What it does |
 |---|---|
 | `src/server.ts` | Express server: `POST /api/mask`, `POST /api/chat`, serves `public/` |
+| `src/gateway.ts` | `runChat`: /api/chat logic, including fail-closed when the detector is down (cloud skipped, local only) |
 | `src/shield.ts` | Merges spans from all detectors, resolves overlaps, masks, restores |
 | `src/llm.ts` | OpenAI-compatible client, retry/backoff, target fallback chain (`TARGET` → `TARGET2` → local) |
 | `src/types.ts` | Shared types (`EntityType`, `Span`, …) |
@@ -42,7 +43,8 @@ Without any LLM configured, `/api/mask` still works. `/api/chat` needs at least 
 | `src/detectors/validators.ts` | Checksums (mod-11, mod-97, Luhn) and fake-data generators |
 | `src/detectors/llm.ts` | Detector prompt for names/addresses, plus the post-filter |
 | `public/index.html` | Demo UI |
-| `test/*.test.ts` | Unit tests (`node:test` via tsx) |
+| `test/*.test.ts` | Unit tests (`node:test` via tsx). `test/review.test.ts` = regression tests for `docs/review.md` |
+| `docs/review.md`, `docs/pitch.md` | Code review findings; pitch script + judge Q&A |
 | `eval/dataset.json` | **Frozen** eval set (38 synthetic texts). Do not edit. |
 | `eval/run.ts` | Eval runner |
 | `eval/build-dataset.ts` | Script that generated the frozen dataset |

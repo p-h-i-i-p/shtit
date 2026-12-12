@@ -49,3 +49,35 @@ Entry format:
 **Next:** [claude] Enforce the detector trust boundary, prevent cloud dispatch on detector failure, and preserve coverage on overlapping spans. [friend] Build the independent blind set. [gugo] Rehearse the synthetic demo and verify live fallback before presenting it.
 
 **Open questions:** Which detector endpoints are approved to receive raw text? Should detection failure return a clear error or route directly to a trusted local target? Blind and 31B eval results are pending.
+
+## 2026-12-12: [claude]
+
+**Changed:**
+- `test/review.test.ts` (new): one test per finding in `docs/review.md` (R1–R9 = table rows top to bottom). All 13 were run against the old code first, and all 13 failed. Now 39 pass, 0 fail, 1 todo.
+- `src/gateway.ts` (new): `/api/chat` logic moved out of `server.ts` so it can be tested, plus the fail-closed rule.
+- `src/llm.ts`, `src/detectors/llm.ts`, `src/detectors/regex.ts`, `src/shield.ts`, `src/server.ts`, `public/index.html`.
+- `STATUS.md` (rewritten), `TASKS.md` (ticked the fallback chain and review fixes; added a gugo item about `TARGET_LOCAL_*`).
+
+**Findings, verdicts:**
+- **R1 detector egress: real, fixed.** The detector got the raw text, including emails and ЕМБГ. Now regex hits are pre-masked before the detector call, and entities are located in the original text. `fetch` uses `redirect: "error"`. Not done: an allowlist of detector URLs. The URL comes from `.env`, which we control, and an allowlist would add demo-day config risk. Revisit if the gateway is ever deployed.
+- **R2 detector failure → cloud: real, fixed** (also gugo's requirement). Broken JSON or a missing `entities` array now throws, where before it returned `[]` with `llmUsed: true`. If the detector is configured but failed, `runChat` only tries targets with `local: true`; with none it returns 503 and sends nothing. The UI shows "детекторот не одговори → одговор од локален модел". Verified live with a bad detector model name: Gemini was never called. *Policy choice:* no detector configured at all still uses the cloud (regex-only is an explicit mode).
+- **R3 lowercase names / Latin addresses: real, half fixed.** A lowercase LLM name is kept when it has 2+ words and a surname suffix or a known first name ("шејла тестова" kept, "акутен бронхитис" still dropped). The Latin prefix-free address ("Partizanska 12, Skopje") is missed offline; it's a todo test, deferred until the blind set shows how common it is.
+- **R4 structured formats: real (all 6 cases), fixed.** Covers hyphenated ЕМБГ, Unicode email, lowercase Latin plate (hyphen/no separator only, so "te 100 km" is not a plate), ЕДБ with the label after it, labelled ЕМБГ with a bad checksum, and foreign IBAN (mod-97). No trap text has an ЕМБГ label, and the regex-only eval is unchanged.
+- **R5 partial overlap: real, fixed.** The losing span keeps its uncovered part ("Марија" stays masked next to the email).
+- **R6 fabricated facts: real (model behaviour), mitigated only.** A unit test can't catch a model inventing a date. I added a prompt line ("не измислувај … остави празно поле [датум]"); the test only checks that the instruction is sent. A locally rendered template would be the real fix, which is too big for now.
+- **R7 placeholder collision / token boundary: real, fixed.** New placeholders skip numbers already present in the input, and restore requires a non-letter/digit after the number.
+- **R8 empty completion: real, fixed.** `chat()` throws on an empty or missing `content`, so the chain falls back. "Local slot with a remote URL": the `local` flag comes from the URL, not the slot name, so the fail-closed rule cannot be fooled by a remote `TARGET_LOCAL`.
+- **R9 open bind: real, fixed.** It listens on `127.0.0.1` by default (`HOST` env to override); checked with netstat. No unit test, since it's one config line. Cleartext `map` in the response is for the user's own data and the UI needs it, so it's left as is.
+
+**Eval:** regex-only unchanged (99.4% F1). +LLM gemma3:4b is now 100/100/100 (was 97.8% P). The 2 old FPs went away as a side effect of pre-masking; one run, so don't read much into it.
+
+**Live checks:** (1) invalid Gemini key → 400 → local gemma3:4b answered. (2) `DETECTOR_MODEL=no-such-model` → `detectorFailed: true`, only TARGET_LOCAL tried, and the name was still masked by the heuristic. I did not look at the new UI badge in a browser; the API fields are checked.
+
+**Next:**
+- [gpt] Review this commit: especially `resolveOverlaps` fragments and the new regex rules for false positives in real text.
+- [friend] Blind set; it decides R3b.
+- [gugo] When the detector moves to VEZILKA, set `TARGET_LOCAL_*` to Ollama explicitly (the detector no longer doubles as the local fallback).
+
+**Open questions:**
+- Should "no detector configured" also refuse the cloud? Currently no.
+- Should the ЕМБГ-label rule also apply to "матичен" without "број"? Left narrow for now.
