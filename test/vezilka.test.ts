@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
-import { chat, stripThink, targetChainFromEnv, type NamedTarget } from "../src/llm.js";
+import { chat, chatWithFallback, stripThink, targetChainFromEnv, type NamedTarget } from "../src/llm.js";
 import { detectGliner, mapGlinerEntity, type GlinerConfig } from "../src/detectors/gliner.js";
 import { mask, resolveOverlaps } from "../src/shield.js";
 import { runChat } from "../src/gateway.js";
@@ -88,6 +88,27 @@ test("B4c: one request at a time per model (queue), different models run in para
     assert.equal(maxInFlight, 2);
   } finally {
     s.close();
+  }
+});
+
+test("B4d: the fallback chain does not wait twice for a target that timed out", async () => {
+  const hang = await fake(() => {}); // never answers
+  const local = await fake(reply("local"));
+  try {
+    const t0 = Date.now();
+    const r = await chatWithFallback(
+      [
+        { name: "TARGET", cfg: { baseUrl: hang.url, apiKey: "x", model: "gemini" }, local: false, kind: "cloud", timeoutMs: 200 },
+        { name: "TARGET_LOCAL", cfg: { baseUrl: local.url, apiKey: "x", model: "gemma" }, local: true, timeoutMs: 2000 },
+      ],
+      [{ role: "user", content: "hi" }],
+    );
+    assert.equal(r.answeredBy.name, "TARGET_LOCAL");
+    assert.equal(hang.bodies.length, 1);
+    assert.ok(Date.now() - t0 < 1000);
+  } finally {
+    hang.close();
+    local.close();
   }
 });
 

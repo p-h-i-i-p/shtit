@@ -124,7 +124,7 @@ test("targetChainFromEnv: order, local detection, detector as local fallback, no
       ["TARGET2", "gpt-small", false],
       ["TARGET_LOCAL", "gemma3:4b", true],
     ]);
-    assert.equal(chain[0].timeoutMs, 25_000);
+    assert.equal(chain[0].timeoutMs, 60_000); // Gemini took 47 s on the court sample
     assert.equal(chain[2].timeoutMs, 120_000);
 
     // TARGET already is the local detector model -> not added twice

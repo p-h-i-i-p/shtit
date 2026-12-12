@@ -108,7 +108,12 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 export async function chatWithRetry(
   cfg: LlmConfig,
   messages: ChatMessage[],
-  opts: Parameters<typeof chat>[2] & { delaysMs?: number[]; onRetry?: (err: LlmError, attempt: number) => void } = {},
+  opts: Parameters<typeof chat>[2] & {
+    delaysMs?: number[];
+    onRetry?: (err: LlmError, attempt: number) => void;
+    /** false: a timeout is final (the fallback chain moves on instead of waiting the same timeout again) */
+    retryTimeouts?: boolean;
+  } = {},
 ): Promise<string> {
   const delays = opts.delaysMs ?? [1000, 3000];
   for (let attempt = 0; ; attempt++) {
@@ -116,6 +121,7 @@ export async function chatWithRetry(
       return await chat(cfg, messages, opts);
     } catch (e) {
       const err = e instanceof LlmError ? e : new LlmError((e as Error).message, 0);
+      if (err.status === -1 && opts.retryTimeouts === false) throw err;
       if (!err.retryable || attempt >= delays.length) throw err;
       opts.onRetry?.(err, attempt + 1);
       await sleep(delays[attempt]);
@@ -203,7 +209,7 @@ export function targetChainFromEnv(mode: Mode = modeFromEnv()): NamedTarget[] {
     if (mode === "SOVEREIGN" && kind === "cloud") return; // nothing leaves VEZILKA
     const envTimeout = Number(process.env[`${name}_TIMEOUT_MS`]);
     // cloud models get a short per-attempt timeout so the demo falls back quickly; thinking/local models are slow
-    const def = kind === "cloud" ? 25_000 : kind === "sovereign" ? 180_000 : 120_000;
+    const def = kind === "cloud" ? 60_000 : kind === "sovereign" ? 180_000 : 120_000;
     out.push({ name, cfg, local, kind, timeoutMs: envTimeout > 0 ? envTimeout : def });
   };
   add("TARGET", configFromEnv("TARGET"));
@@ -227,6 +233,8 @@ export async function chatWithFallback(
     try {
       const text = await chatWithRetry(t.cfg, messages, {
         timeoutMs: t.timeoutMs,
+        retryTimeouts: false, // a slow target is skipped, not waited for twice
+
         onRetry: (err, n) => {
           retries = n;
           console.warn(`[${t.name} ${t.cfg.model}] ${err.message.split("\n")[0]} — retry ${n}`);
