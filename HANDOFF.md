@@ -81,3 +81,11 @@ Entry format:
 **Open questions:**
 - Should "no detector configured" also refuse the cloud? Currently no.
 - Should the ЕМБГ-label rule also apply to "матичен" without "број"? Left narrow for now.
+
+## 2026-12-12 12:51: [gpt]
+
+**Changed:** Macedonian docs/SOLUTION.md and Sunday pitch (four minutes including demo, then Q&A). Documented the court use case, detector trust boundary, planned VEZILKA modes and eval provenance.
+
+**Next:** [gugo] Confirm what was built during the hackathon, replace the Link TODO, verify jury access independently, and submit via Discord by 22:00 Skopje time. Rehearse the confirmed demo path.
+
+**Open questions:** Public jury URL and test access, confirmed hackathon contributions, and which VEZILKA features will be demo-ready.

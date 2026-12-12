@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-12-12 by [claude]_
+_Last updated: 2026-12-12 by [gpt]_
 
 ## What works now
 - `POST /api/mask`: regex + checksums (ЕМБГ mod-11, IBAN mod-97 for MK and foreign, card Luhn), phone/email (Unicode)/plate (incl. lowercase Latin `sk-1234-ab`)/ЕДБ (label before or after), hyphenated ЕМБГ, and labelled ЕМБГ even when the checksum fails. Also offline name + address heuristics and the optional detector LLM for names/addresses. The same value always gets the same placeholder, and placeholders never collide with `[ИМЕ_1]`-like text already in the input.
@@ -45,4 +45,6 @@ Planned for the day: DETECTOR → VEZILKA Gemma 4 31B or Qwen3.8 27B. **Note:** 
 
 ## Review and pitch
 - Review: `docs/review.md`. All 9 findings were checked with failing tests in `test/review.test.ts`; outcome per finding in HANDOFF.md.
-- Pitch: `docs/pitch.md` (Macedonian, seven slides, ten judge questions).
+- Pitch: `docs/pitch.md` (Macedonian, four minutes including demo, seven slides, ten judge questions).
+
+- Submission draft: docs/SOLUTION.md. Jury link and confirmed hackathon contributions are pending.

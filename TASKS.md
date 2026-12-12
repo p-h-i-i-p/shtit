@@ -11,8 +11,9 @@ Owners: `[claude]`, `[gpt]`, `[gugo]` (human), `[friend]` (human). Tick `[x]` wh
 - [x] [gpt] Review the last commits for bugs and edge cases, write findings in docs/review.md and log them in HANDOFF.md
 
 ## Next
+- [x] [gpt] Draft Macedonian submission in docs/SOLUTION.md
 - [ ] [friend] Blind set: 15 messy texts in eval/blind/ without reading the code
-- [x] [gpt] Pitch: 3-minute script + slide outline + 10 likely judge questions with answers (docs/pitch.md)
+- [x] [gpt] Pitch: 4-minute script with demo + slide outline + 10 likely judge questions with answers (docs/pitch.md)
 - [ ] [gugo] Record a 60–90s backup demo video
 
 ## Stretch
