@@ -4,13 +4,18 @@ services:
     cpus: 1.0
     mem_limit: 1g
     environment:
-      MODE: ${MODE}
-      LITELLM_BASE_URL: ${LITELLM_BASE_URL}
+      MODE: ${MODE:-SOVEREIGN}
+      LITELLM_BASE_URL: ${LITELLM_BASE_URL:-https://litellm.vezilka.ai/v1}
       LITELLM_API_KEY: ${LITELLM_API_KEY}
-      QWEN_MODEL: ${QWEN_MODEL}
-      DETECTOR_QWEN: ${DETECTOR_QWEN}
-      DETECTOR_GLINER: ${DETECTOR_GLINER}
-      GLINER_MIN_SCORE: ${GLINER_MIN_SCORE}
-      TARGET_BASE_URL: ${TARGET_BASE_URL}
-      TARGET_API_KEY: ${TARGET_API_KEY}
-      TARGET_MODEL: ${TARGET_MODEL}
+      QWEN_MODEL: ${QWEN_MODEL:-qwen4-14}
+      DETECTOR_QWEN: ${DETECTOR_QWEN:-off}
+      DETECTOR_GLINER: ${DETECTOR_GLINER:-on}
+      GLINER_MIN_SCORE: ${GLINER_MIN_SCORE:-0.5}
+      TARGET_BASE_URL: ${TARGET_BASE_URL:-}
+      TARGET_API_KEY: ${TARGET_API_KEY:-}
+      TARGET_MODEL: ${TARGET_MODEL:-}
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
