@@ -1,0 +1,14 @@
+# RepoRun stack: one service, one primary endpoint, visible to the team only.
+# NOTE: field names follow the brief ("one primary endpoint, access: type: team"); check them against the
+# RepoRun docs before the first deploy (see HANDOFF.md, open questions).
+name: shtit
+services:
+  shtit:
+    compose_service: shtit
+    endpoints:
+      - name: web
+        port: 3000
+        primary: true
+        health_check: /health
+        access:
+          type: team

@@ -1,24 +1,29 @@
 import type { Span, MaskResult } from "./types.js";
 import { detectRegex, detectNamesHeuristic, detectAddressesHeuristic } from "./detectors/regex.js";
 import { detectLlm } from "./detectors/llm.js";
+import { detectGliner, type GlinerConfig } from "./detectors/gliner.js";
 import { isTrustedEndpoint, type LlmConfig } from "./llm.js";
 
-const PRIORITY: Record<Span["source"], number> = { regex: 3, llm: 2, heuristic: 1 };
+/** Priority on overlap: regex > gliner > qwen/LLM > heuristic. */
+const PRIORITY: Record<Span["source"], number> = { regex: 4, gliner: 3, llm: 2, heuristic: 1 };
 const len = (s: Span) => s.end - s.start;
 
 /**
- * Resolve overlapping spans. Checksum-validated regex spans always win; between llm and heuristic
- * spans the longer one wins (the LLM's "Охрид" must not knock out "бул. ... 58, Битола"),
- * and the llm span wins only on equal length.
+ * Resolve overlapping spans by priority: regex > gliner > llm > heuristic (longer first on a tie).
+ * Exception: a non-regex span strictly inside a longer non-regex span of the same type is dropped, so a
+ * full address ("бул. … 58, Битола") is never split by a shorter guess inside it ("Битола").
  * A span fully inside a winner is dropped. A span that only partly overlaps a winner keeps the part
  * sticking out ("Марија Petrovska-x@y.mk": the email wins, "Марија" is still masked), so no detected
  * character is ever left in clear text.
  */
 export function resolveOverlaps(spans: Span[]): Span[] {
-  const isRegex = (s: Span) => (s.source === "regex" ? 1 : 0);
-  const sorted = [...spans].sort(
-    (a, b) => isRegex(b) - isRegex(a) || len(b) - len(a) || PRIORITY[b.source] - PRIORITY[a.source],
-  );
+  const nonRegex = spans.filter((s) => s.source !== "regex");
+  const contained = (s: Span) =>
+    s.source !== "regex" &&
+    nonRegex.some((o) => o !== s && o.type === s.type && len(o) > len(s) && o.start <= s.start && s.end <= o.end);
+  const sorted = spans
+    .filter((s) => !contained(s))
+    .sort((a, b) => PRIORITY[b.source] - PRIORITY[a.source] || len(b) - len(a));
   const kept: Span[] = [];
   for (const s of sorted) {
     const hits = kept.filter((k) => s.start < k.end && k.start < s.end).sort((a, b) => a.start - b.start);
@@ -80,31 +85,56 @@ export function applyMask(text: string, spans: Span[]): MaskResult {
   return { masked: out, map, spans: resolved };
 }
 
+export interface DetectorRun {
+  name: "gliner" | "llm";
+  model: string;
+  ok: boolean;
+  ms: number;
+  error?: string;
+}
+
+/**
+ * Regex first, then the configured model detectors (GLiNER and/or the LLM, in parallel), then the offline
+ * heuristics. `llmUsed` is true only when every configured detector answered; `llmError` joins the failures.
+ */
 export async function mask(
   text: string,
-  opts: { detector?: LlmConfig | null } = {},
-): Promise<MaskResult & { llmUsed: boolean; llmError?: string }> {
+  opts: { detector?: LlmConfig | null; gliner?: GlinerConfig | null } = {},
+): Promise<MaskResult & { llmUsed: boolean; llmError?: string; detectors: DetectorRun[] }> {
   const spans = detectRegex(text);
-  let llmUsed = false;
-  let llmError: string | undefined;
+  // detectors only need context for names/addresses: values the regex layer already found are replaced
+  // before the text leaves the machine (entities are then located in the original text)
+  const forDetector = applyMask(text, spans).masked;
 
-  if (opts.detector) {
-    // the detector only needs context for names/addresses: values the regex layer already found are
-    // replaced before the text leaves the machine (entities are then located in the original text)
-    const forDetector = applyMask(text, spans).masked;
-    try {
-      if (!isTrustedEndpoint(opts.detector.baseUrl))
-        throw new Error("detector host is not trusted (allowed: localhost, LITELLM_BASE_URL host, TRUSTED_DETECTOR_HOSTS)");
-      spans.push(...(await detectLlm(text, opts.detector, forDetector)));
-      llmUsed = true;
-    } catch (e) {
-      llmError = (e as Error).message;
-    }
+  const jobs: { name: DetectorRun["name"]; cfg: LlmConfig; run: () => Promise<typeof spans> }[] = [];
+  if (opts.gliner) {
+    const g = opts.gliner;
+    jobs.push({ name: "gliner", cfg: g, run: () => detectGliner(text, g, forDetector) });
   }
-  // heuristic always runs; it only fills gaps the LLM missed (lowest priority)
+  if (opts.detector) {
+    const d = opts.detector;
+    jobs.push({ name: "llm", cfg: d, run: () => detectLlm(text, d, forDetector) });
+  }
+  const detectors = await Promise.all(
+    jobs.map(async (j): Promise<DetectorRun> => {
+      const t0 = Date.now();
+      try {
+        if (!isTrustedEndpoint(j.cfg.baseUrl))
+          throw new Error("detector host is not trusted (allowed: localhost, LITELLM_BASE_URL host, TRUSTED_DETECTOR_HOSTS)");
+        spans.push(...(await j.run()));
+        return { name: j.name, model: j.cfg.model, ok: true, ms: Date.now() - t0 };
+      } catch (e) {
+        return { name: j.name, model: j.cfg.model, ok: false, ms: Date.now() - t0, error: (e as Error).message };
+      }
+    }),
+  );
+  // heuristic always runs; it only fills gaps the models missed (lowest priority)
   spans.push(...detectNamesHeuristic(text), ...detectAddressesHeuristic(text));
 
-  return { ...applyMask(text, spans), llmUsed, llmError };
+  const failed = detectors.filter((d) => !d.ok);
+  const llmUsed = detectors.length > 0 && failed.length === 0;
+  const llmError = failed.length ? failed.map((d) => `${d.model}: ${d.error}`).join(" | ") : undefined;
+  return { ...applyMask(text, spans), llmUsed, llmError, detectors };
 }
 
 // ---------------- restore ----------------

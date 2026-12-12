@@ -41,12 +41,13 @@
   .note { margin-top:10px; font-size:13px; color:#ffd84d; }
   .note.done { color:#8be0a4; }
   .tag { display:inline-block; border-radius:4px; padding:0 5px; font-size:12px; background:#2a2f3a; color:var(--text); }
-  .tag.local { background:#1f3b2a; color:#8be0a4; } .tag.cloud { background:#1f2c45; color:#9cc3ff; } .tag.fail { background:#3b1f1f; color:#ff8a8a; }
+  .tag.local { background:#1f3b2a; color:#8be0a4; } .tag.sovereign { background:#3a2f12; color:#ffd27a; }
+  #modeBadge { margin-left:auto; font-size:13px; padding:3px 8px; } .tag.cloud { background:#1f2c45; color:#9cc3ff; } .tag.fail { background:#3b1f1f; color:#ff8a8a; }
   @media (max-width:900px){ main{grid-template-columns:1fr;} }
 </style>
 </head>
 <body>
-<header><h1>🛡️ Штит</h1><span>личните податоци остануваат дома — до моделот оди само маскиран текст</span></header>
+<header><h1>🛡️ Штит</h1><span>личните податоци остануваат дома — до моделот оди само маскиран текст</span><span id="modeBadge" class="tag"></span></header>
 <main>
   <section class="card full">
     <h2>1 · Оригинален текст (корисник)</h2>
@@ -55,6 +56,7 @@
       <button id="btnMask">Маскирај</button>
       <button id="btnChat">Испрати преку Штит →</button>
       <button class="secondary" id="btnSample">Друг пример</button>
+      <button class="secondary" id="btnCourt">Судска одлука</button>
     </div>
   </section>
   <section class="card"><h2>2 · Што пронајде Штит</h2><div id="highlighted" class="out"></div><div id="meta" class="meta"></div></section>
@@ -70,8 +72,36 @@ const samples = [
   "Пациентот Горан Стојановски (роден 02.07.1988, ЕМБГ 0207988450018) е примен на Клиника за кардиологија. Контакт: goran.stojanovski@gmail.com, +389 75 222 333. Адреса: ул. Илинденска 45, Тетово. Сумирај ја состојбата за лекарот.",
   "Возилото OH 4521 AB е во сопственост на Елена Трајковска. Плаќање со картичка 4111 1111 1111 1111. Напиши жалба до осигурителната компанија.",
 ];
+// Theme 5: court decision. All names, ЕМБГ (checksum-valid but invented), addresses and the case number are synthetic.
+const COURT_SAMPLE = `ОСНОВЕН СУД СКОПЈЕ II СКОПЈЕ
+К.бр. 1187/24
+
+ПРЕСУДА
+ВО ИМЕТО НА ГРАЃАНИТЕ НА РЕПУБЛИКА СЕВЕРНА МАКЕДОНИЈА
+
+Основниот суд Скопје II Скопје, преку судијата поединец Весна Димитровска, со записничар Кристина Јовановска, во кривичниот предмет против обвинетиот Петар Ангеловски, со ЕМБГ 1203990451232, со живеалиште на ул. Никола Тесла бр. 14, Скопје, телефон 070 555 123, за кривично дело Тешка телесна повреда, по одржаниот главен и јавен претрес на 14.11.2024 година, во присуство на јавниот обвинител и бранителот адвокат Марко Стефановски, ја донесе следната
+
+ПРЕСУДА
+
+Обвинетиот Петар Ангеловски е ВИНОВЕН затоа што на 03.06.2024 година, пред угостителскиот објект на бул. Партизански Одреди 58, Скопје, ја нападна оштетената Ана Николовска, со ЕМБГ 0511985412272, од ул. Илинденска 45, Тетово, при што ѝ нанесе тешка телесна повреда.
+
+Оштетената Ана Николовска за остварување на имотно-правното барање се упатува на спор.
+
+Напиши кратко резиме на пресудата за објава на веб-страницата на судот.`;
+samples.push(COURT_SAMPLE);
 let si = 0;
 $("btnSample").onclick = () => { si = (si + 1) % samples.length; $("input").value = samples[si]; };
+$("btnCourt").onclick = () => { si = samples.indexOf(COURT_SAMPLE); $("input").value = COURT_SAMPLE; };
+
+// Active mode badge (from /api/config: mode, detectors, target kinds; never URLs or keys)
+fetch("/api/config").then((r) => r.json()).then((c) => {
+  const b = $("modeBadge");
+  const det = c.detectors.map((d) => d.model).join(" + ") || "само правила";
+  b.className = "tag " + (c.mode === "SOVEREIGN" ? "sovereign" : "cloud");
+  b.textContent = c.mode === "SOVEREIGN"
+    ? `Режим SOVEREIGN · ништо не ја напушта VEZILKA · детектор: ${det}`
+    : `Режим HYBRID · во облак оди само маскиран текст · детектор: ${det}`;
+}).catch(() => {});
 
 function render(text, spans) {
   let out = "", cur = 0;
@@ -87,7 +117,8 @@ function show(d) {
   $("highlighted").innerHTML = render($("input").value, d.spans);
   $("masked").innerHTML = phs(d.masked);
   $("map").innerHTML = Object.entries(d.map).map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join("") || "<tr><td>—</td></tr>";
-  $("meta").textContent = `${d.spans.length} податоци · ${d.ms} ms · детектор LLM: ${d.llmUsed ? "вклучен" : "исклучен"}${d.llmError ? " (" + d.llmError + ")" : ""}`;
+  const dets = (d.detectors ?? []).map((x) => `${x.model} ${x.ok ? "✓" : "✗"}`).join(", ") || "исклучен (само правила)";
+  $("meta").textContent = `${d.spans.length} податоци · ${d.ms} ms · детектор: ${dets}${d.llmError ? " (" + d.llmError.slice(0, 120) + ")" : ""}`;
 }
 async function post(url) {
   const r = await fetch(url, { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ text: $("input").value }) });
@@ -180,13 +211,15 @@ function showAnswerMeta(d) {
     `<span class="tag fail">${esc(a.model)} зафатен (${esc(why(a.error))}${a.retries ? `, ${a.retries}× повторно` : ""})</span>`);
   // detector down -> the gateway skipped every cloud target (fail closed)
   if (d.detectorFailed) parts.unshift(`<span class="tag fail">детекторот не одговори</span>`);
+  const kind = (by) => by.kind ?? (by.local ? "local" : "cloud");
+  const WHERE = { local: "локален модел, на овој лаптоп", sovereign: "VEZILKA, суверено", cloud: "облак" };
   if (d.answeredBy && d.detectorFailed) {
-    parts.push(`одговор од <span class="tag local">${esc(d.answeredBy.model)} · локален модел</span> (облакот е прескокнат)`);
+    const k = kind(d.answeredBy);
+    parts.push(`одговор од ${k === "sovereign" ? "суверен" : "локален"} модел <span class="tag ${k}">${esc(d.answeredBy.model)} · ${WHERE[k]}</span> (облакот е прескокнат)`);
   } else if (d.answeredBy) {
-    const by = d.answeredBy, ok = (d.attempts ?? []).find((a) => a.ok);
-    const where = by.local ? "локален модел, на овој лаптоп" : "облак";
+    const by = d.answeredBy, k = kind(by), ok = (d.attempts ?? []).find((a) => a.ok);
     const retry = ok?.retries ? ` · по ${ok.retries}× повторно` : "";
-    parts.push(`одговори <span class="tag ${by.local ? "local" : "cloud"}">${esc(by.model)} · ${where}</span>${retry}`);
+    parts.push(`одговори <span class="tag ${k}">${esc(by.model)} · ${WHERE[k]}</span>${retry}`);
   }
   $("answerMeta").innerHTML = parts.join(" → ") + (d.ms != null ? ` · ${(d.ms / 1000).toFixed(1)} s` : "");
 }

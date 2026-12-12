@@ -1,5 +1,14 @@
 import { mask, restore, findUnfilled } from "./shield.js";
-import { chatWithFallback, type Attempt, type LlmConfig, type NamedTarget } from "./llm.js";
+import {
+  chatWithFallback,
+  isTrustedTarget,
+  targetKind,
+  type Attempt,
+  type LlmConfig,
+  type Mode,
+  type NamedTarget,
+} from "./llm.js";
+import type { GlinerConfig } from "./detectors/gliner.js";
 
 export const SYSTEM_PROMPT =
   "Текстот содржи заменети лични податоци во облик [ТИП_N]. Задржи ги тие ознаки точно како што се во одговорот. " +
@@ -9,27 +18,36 @@ export const SYSTEM_PROMPT =
 /**
  * Full gateway: mask -> target LLM sees only placeholders -> restore real values.
  *
- * Fail-closed rule: if a detector is configured but did not answer (error, timeout, broken JSON), names and
- * addresses may be unmasked, so the text must not go to a cloud target. Only targets on this machine
- * (`local`) are tried; with none available, nothing is sent and the caller gets a 503.
+ * Fail-closed rule: if any configured detector (GLiNER, qwen/LLM) did not answer (error, timeout, broken JSON,
+ * untrusted host), names and addresses may be unmasked, so the text must not go to a cloud target. Only
+ * trusted targets (VEZILKA = sovereign, or this machine = local) are tried; with none, nothing is sent (503).
  * With no detector configured at all, regex + heuristics is the chosen mode and the full chain is used.
  */
 export async function runChat(
   text: string,
-  opts: { detector: LlmConfig | null; chain: NamedTarget[] },
+  opts: { detector: LlmConfig | null; gliner?: GlinerConfig | null; chain: NamedTarget[]; mode?: Mode },
 ): Promise<{ status: number; body: Record<string, unknown> }> {
   const t0 = Date.now();
-  const m = await mask(text, { detector: opts.detector });
-  const detectorFailed = !!opts.detector && !m.llmUsed;
-  const chain = detectorFailed ? opts.chain.filter((t) => t.local) : opts.chain;
-  const base = { masked: m.masked, map: m.map, spans: m.spans, llmUsed: m.llmUsed, llmError: m.llmError, detectorFailed };
+  const m = await mask(text, { detector: opts.detector, gliner: opts.gliner });
+  const detectorFailed = m.detectors.some((d) => !d.ok);
+  const chain = detectorFailed ? opts.chain.filter(isTrustedTarget) : opts.chain;
+  const base = {
+    mode: opts.mode,
+    masked: m.masked,
+    map: m.map,
+    spans: m.spans,
+    llmUsed: m.llmUsed,
+    llmError: m.llmError,
+    detectors: m.detectors,
+    detectorFailed,
+  };
 
   if (!chain.length) {
     return {
       status: 503,
       body: {
         ...base,
-        error: "Детекторот не одговори, а нема локален модел: текстот не е испратен во облак.",
+        error: "Детекторот не одговори, а нема локален/суверен модел: текстот не е испратен во облак.",
         attempts: [],
         ms: Date.now() - t0,
       },
@@ -48,7 +66,12 @@ export async function runChat(
         answerMasked,
         answer,
         unfilled: findUnfilled(answer),
-        answeredBy: { name: answeredBy.name, model: answeredBy.cfg.model, local: answeredBy.local },
+        answeredBy: {
+          name: answeredBy.name,
+          model: answeredBy.cfg.model,
+          local: answeredBy.local,
+          kind: targetKind(answeredBy),
+        },
         attempts,
         ms: Date.now() - t0,
       },

@@ -15,7 +15,7 @@ export interface Span {
   start: number; // inclusive
   end: number; // exclusive
   text: string;
-  source: "regex" | "heuristic" | "llm";
+  source: "regex" | "gliner" | "llm" | "heuristic";
 }
 
 export interface MaskResult {

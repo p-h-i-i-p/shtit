@@ -2,14 +2,15 @@
  * Detection eval: runs mask() over eval/dataset.json and scores the spans it found.
  *
  *   npm run eval              regex + offline heuristics only
- *   npm run eval -- --llm     also the detector LLM from .env (DETECTOR_*)
+ *   npm run eval -- --llm     also the legacy detector LLM from .env (DETECTOR_*)
+ *   npm run eval -- --gliner  also gliner-ner on VEZILKA      (--qwen: qwen4-14 on VEZILKA; flags combine)
  *   npm run eval -- --partial count same-type overlapping spans as hits (default: exact boundaries)
  */
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { performance } from "node:perf_hooks";
 import { mask } from "../src/shield.js";
-import { configFromEnv, type LlmConfig } from "../src/llm.js";
+import { detectorsFromArgs } from "./detectors.js";
 import type { EntityType, Span } from "../src/types.js";
 
 interface Item {
@@ -31,22 +32,9 @@ interface Counts {
 }
 
 const args = new Set(process.argv.slice(2));
-const useLlm = args.has("--llm");
 const partial = args.has("--partial");
-
-let detector: LlmConfig | null = null;
-if (useLlm) {
-  try {
-    process.loadEnvFile?.(".env");
-  } catch {
-    /* fall through to the check below */
-  }
-  detector = configFromEnv("DETECTOR");
-  if (!detector) {
-    console.error("--llm needs DETECTOR_BASE_URL and DETECTOR_MODEL in .env (see .env.example)");
-    process.exit(1);
-  }
-}
+const { detector, gliner, label } = detectorsFromArgs(args);
+const useLlm = !!(detector || gliner);
 
 const dataset: Item[] = JSON.parse(
   readFileSync(fileURLToPath(new URL("./dataset.json", import.meta.url)), "utf8"),
@@ -79,13 +67,13 @@ let totalMs = 0;
 let llmFailures = 0;
 let firstLlmError: string | undefined;
 
-const mode = `${useLlm ? `regex + heuristics + LLM (${detector!.model})` : "regex + heuristics (no LLM)"}, ${partial ? "partial" : "exact"} match`;
+const mode = `${label}, ${partial ? "partial" : "exact"} match`;
 console.log(`\nШтит eval: ${dataset.length} texts, ${mode}\n`);
 
 for (const item of dataset) {
   const gold = locate(item);
   const t0 = performance.now();
-  const res = await mask(item.text, { detector });
+  const res = await mask(item.text, { detector, gliner });
   totalMs += performance.now() - t0;
   if (useLlm && !res.llmUsed) {
     llmFailures++;

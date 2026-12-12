@@ -1,0 +1,16 @@
+services:
+  shtit:
+    build: .
+    cpus: 1.0
+    mem_limit: 1g
+    environment:
+      MODE: ${MODE}
+      LITELLM_BASE_URL: ${LITELLM_BASE_URL}
+      LITELLM_API_KEY: ${LITELLM_API_KEY}
+      QWEN_MODEL: ${QWEN_MODEL}
+      DETECTOR_QWEN: ${DETECTOR_QWEN}
+      DETECTOR_GLINER: ${DETECTOR_GLINER}
+      GLINER_MIN_SCORE: ${GLINER_MIN_SCORE}
+      TARGET_BASE_URL: ${TARGET_BASE_URL}
+      TARGET_API_KEY: ${TARGET_API_KEY}
+      TARGET_MODEL: ${TARGET_MODEL}
