@@ -89,3 +89,11 @@ Entry format:
 **Next:** [gugo] Confirm what was built during the hackathon, replace the Link TODO, verify jury access independently, and submit via Discord by 22:00 Skopje time. Rehearse the confirmed demo path.
 
 **Open questions:** Public jury URL and test access, confirmed hackathon contributions, and which VEZILKA features will be demo-ready.
+
+## 2026-12-12 12:54: [gpt]
+
+**Changed:** Revised the submission with a concrete court workflow, independent eval framing, the planned VEZILKA stack and API reuse.
+
+**Next:** [gugo] Confirm the integration, hackathon contributions and public jury link before submitting.
+
+**Open questions:** WikiANN evaluation result and final demo setup.

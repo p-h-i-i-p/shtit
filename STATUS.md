@@ -47,4 +47,4 @@ Planned for the day: DETECTOR → VEZILKA Gemma 4 31B or Qwen3.8 27B. **Note:** 
 - Review: `docs/review.md`. All 9 findings were checked with failing tests in `test/review.test.ts`; outcome per finding in HANDOFF.md.
 - Pitch: `docs/pitch.md` (Macedonian, four minutes including demo, seven slides, ten judge questions).
 
-- Submission draft: docs/SOLUTION.md. Jury link and confirmed hackathon contributions are pending.
+- Submission: docs/SOLUTION.md revised with the court workflow and VEZILKA integration plan. Jury link, integration confirmation, and hackathon contributions are pending.
