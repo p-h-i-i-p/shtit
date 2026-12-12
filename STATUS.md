@@ -24,7 +24,7 @@ _Last updated: 2026-12-12 by [claude] (after Part A `dfa0853`, Part B `dfa0d62`,
   - 503/429 are retried with backoff (1s/3s for targets, 1/2/4/8s for gliner).
 - **Fallback timing:** a target that times out is skipped, not retried. Cloud timeout is 60 s, since Gemini took 47 s on the court sample.
 - **Court decision demo sample (Theme 5):** the "Судска одлука" button. Names, ЕМБГ, addresses, phone and case number are all synthetic.
-- **RepoRun files (not deployed):** `Dockerfile` (node:22-alpine), `docker-compose.yml` (cpus 1.0, mem 1g, env as `${VARS}`), `stack.yml`, `GET /health`.
+- **Deployed on RepoRun:** https://team79--ajhak.reporun.finki.net.mk (team-only access: open it signed in to RepoRun as a team79 member). Stack `stk_01M9K5695RQ8RNKXNJK8NV6DX3`, status running, validation valid, MODE=SOVEREIGN, gliner-ner detector, qwen4-14 target. Env values (LITELLM_API_KEY, QWEN_MODEL, MODE) live in RepoRun only.
 - `npm test`: 52 pass, 0 fail, 1 todo (R3b).
 
 ### Verified live on VEZILKA (court sample)
@@ -60,7 +60,7 @@ gliner false positives: `trap-03` "Студентите" (a capitalised sentence
 - **VEZILKA allows one running request per key and model (429 otherwise).** Our queue only serializes within one process, so a second process with the same key (an eval run, a second server) causes 429s. Don't run evals during the demo.
 - The target can still invent facts (the prompt asks it not to).
 - Foreign IBAN followed directly by a Latin uppercase word ("… 00 EUR") is not matched.
-- Docker image not built or tested (no Docker on this machine). `stack.yml` field names are unverified.
+- `/health` cannot be checked from outside: the ingress returns 401 to anything not signed in to RepoRun (API keys don't count). Check it in a signed-in browser. The container has a wget healthcheck on /health.
 
 ## Models configured (local `.env`, values never committed)
 | Role | Where | Model |

@@ -137,3 +137,20 @@ Entry format:
 4. Is a default `GLINER_MIN_SCORE` of 0.5 right? It wasn't tuned; WikiANN could be used to pick it, since it isn't the frozen set.
 
 **For gugo before the demo:** set `MODE` in `.env`, don't run evals while presenting (VEZILKA 429), and expect Gemini to take about 45 s on the court sample. SOVEREIGN mode avoids Gemini's 503/slow answers.
+
+## 2026-12-12: [claude], RepoRun deploy
+
+**Changed:** `25267c8` committed gugo's `stack.yml` + `docker-compose.yml` (official ajhak format). I reviewed them against brief §3.2–3.3: team access, cpus/mem_limit set, no ports/env_file/restart/labels/networks, and the LiteLLM default URL matches the brief.
+
+**Deployed:**
+- Stack `stk_01M9K5695RQ8RNKXNJK8NV6DX3` (team79), repo `git@github.com:p-h-i-i-p/shtit.git`, branch `main`.
+- Read-only GitHub deploy key added with `gh` (id 172991555). Test access, validate and deploy all succeeded.
+- RepoRun env values (set via the API only, never in files): `LITELLM_API_KEY`, `QWEN_MODEL=qwen4-14`, `MODE=SOVEREIGN`.
+- URL: https://team79--ajhak.reporun.finki.net.mk (team access).
+- Runtime logs: "Штит running on http://0.0.0.0:3000 · mode SOVEREIGN · detectors gliner-ner · targets qwen4-14 (sovereign)". No errors.
+
+**Not verified:** `/health` through the ingress. It returns 401 without a RepoRun browser session (also with the API key), and the API has no container health status. A signed-in teammate should open `/health` and the app once.
+
+**Gotcha for agents on Windows/Git Bash:** set `MSYS_NO_PATHCONV=1` before passing `/api/...` paths as arguments, or Git Bash rewrites them into `C:/Program Files/Git/api/...`.
+
+**Next:** [gugo] open the URL signed in, run the "Судска одлука" sample, and confirm the jury demo path. [gpt] put the URL and the team-only access note in docs/SOLUTION.md "Линк".
