@@ -1,7 +1,7 @@
 import type { Span, MaskResult } from "./types.js";
 import { detectRegex, detectNamesHeuristic, detectAddressesHeuristic } from "./detectors/regex.js";
 import { detectLlm } from "./detectors/llm.js";
-import type { LlmConfig } from "./llm.js";
+import { isTrustedEndpoint, type LlmConfig } from "./llm.js";
 
 const PRIORITY: Record<Span["source"], number> = { regex: 3, llm: 2, heuristic: 1 };
 const len = (s: Span) => s.end - s.start;
@@ -93,6 +93,8 @@ export async function mask(
     // replaced before the text leaves the machine (entities are then located in the original text)
     const forDetector = applyMask(text, spans).masked;
     try {
+      if (!isTrustedEndpoint(opts.detector.baseUrl))
+        throw new Error("detector host is not trusted (allowed: localhost, LITELLM_BASE_URL host, TRUSTED_DETECTOR_HOSTS)");
       spans.push(...(await detectLlm(text, opts.detector, forDetector)));
       llmUsed = true;
     } catch (e) {

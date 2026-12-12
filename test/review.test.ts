@@ -254,3 +254,58 @@ test("sanity: nothing sensitive in a normal cloud payload", async () => {
     cloud.close();
   }
 });
+
+// ---------- Part A (2026-12-12 PM): trust allowlist + end-to-end payload checks ----------
+
+test("A1: a detector on an untrusted host is refused before any network call", async () => {
+  const { isTrustedEndpoint } = await import("../src/llm.js");
+  const saved = { ...process.env };
+  try {
+    process.env.LITELLM_BASE_URL = "https://vezilka.example.invalid/v1";
+    delete process.env.TRUSTED_DETECTOR_HOSTS;
+    assert.equal(isTrustedEndpoint("http://localhost:11434/v1"), true);
+    assert.equal(isTrustedEndpoint("https://vezilka.example.invalid/v1"), true);
+    assert.equal(isTrustedEndpoint("https://api.openai.com/v1"), false);
+    process.env.TRUSTED_DETECTOR_HOSTS = "ner.example.invalid";
+    assert.equal(isTrustedEndpoint("https://ner.example.invalid/v1"), true);
+    const m = await mask("Контакт: Марија Петровска", { detector: cfg("https://api.openai.com/v1") });
+    assert.equal(m.llmUsed, false);
+    assert.match(m.llmError ?? "", /not trusted/);
+  } finally {
+    process.env = saved;
+  }
+});
+
+test("A2: overlap end-to-end: no fragment of the name or email reaches the cloud payload", async () => {
+  const det = await fake(reply('{"entities":[{"type":"ИМЕ","text":"Марија Petrovska"}]}'));
+  const cloud = await fake(reply("ok"));
+  try {
+    const text = "Контакт: Марија Petrovska-test@example.invalid";
+    const r = await runChat(text, { detector: cfg(det.url), chain: [tgt("TARGET", cloud.url, false)] });
+    assert.equal(r.status, 200);
+    const out = sent(cloud.bodies);
+    for (const v of ["Марија", "Petrovska", "example.invalid"]) assert.ok(!out.includes(v), `${v} leaked: ${out}`);
+  } finally {
+    det.close();
+    cloud.close();
+  }
+});
+
+test("A3: detector down end-to-end: cloud gets nothing, the local payload is still masked", async () => {
+  const cloud = await fake(reply("cloud"));
+  const local = await fake(reply("local"));
+  try {
+    const embg = makeEmbg(12, 3, 990);
+    const r = await runChat(`Марија Петровска, ЕМБГ ${embg}, maria@example.invalid`, {
+      detector: cfg("http://127.0.0.1:1/v1"),
+      chain: [tgt("TARGET", cloud.url, false), tgt("TARGET_LOCAL", local.url, true)],
+    });
+    assert.equal(r.body.detectorFailed, true);
+    assert.equal(cloud.bodies.length, 0);
+    const out = sent(local.bodies);
+    for (const v of ["Марија Петровска", embg, "maria@example.invalid"]) assert.ok(!out.includes(v), v);
+  } finally {
+    cloud.close();
+    local.close();
+  }
+});

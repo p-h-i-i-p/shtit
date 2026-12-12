@@ -103,6 +103,28 @@ export interface Attempt {
 
 const isLocalUrl = (url: string) => /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(\/|$)/i.test(url);
 
+const hostOf = (url: string) => {
+  try {
+    return new URL(url).hostname.toLowerCase();
+  } catch {
+    return "";
+  }
+};
+
+/**
+ * Detector trust boundary: detectors see names/addresses in clear text, so they may only run on this machine,
+ * on VEZILKA (the LITELLM_BASE_URL host) or on hosts listed in TRUSTED_DETECTOR_HOSTS (comma-separated).
+ */
+export function isTrustedEndpoint(url: string): boolean {
+  if (isLocalUrl(url)) return true;
+  const host = hostOf(url);
+  if (!host) return false;
+  const trusted = [hostOf(process.env.LITELLM_BASE_URL ?? ""), ...(process.env.TRUSTED_DETECTOR_HOSTS ?? "").split(",")]
+    .map((h) => h.trim().toLowerCase())
+    .filter(Boolean);
+  return trusted.includes(host);
+}
+
 /**
  * Target chain for /api/chat: TARGET_* -> TARGET2_* -> local Ollama.
  * The local step is TARGET_LOCAL_* if set, otherwise the detector model when it runs on localhost.
