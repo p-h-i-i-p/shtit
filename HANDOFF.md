@@ -97,3 +97,43 @@ Entry format:
 **Next:** [gugo] Confirm the integration, hackathon contributions and public jury link before submitting.
 
 **Open questions:** WikiANN evaluation result and final demo setup.
+
+## 2026-12-12: [claude], Part A + Part B (VEZILKA)
+
+**Commits:** `dfa0853` Part A · `dfa0d62` Part B · `f1b0e2f` fallback timeout fix · (this docs commit).
+
+**Part A, security (docs/review.md has not changed since `c3fb3d4`):**
+- *Trust boundary:* **real gap, fixed.** Test A1 failed first. Detectors may only call localhost, the `LITELLM_BASE_URL` host or `TRUSTED_DETECTOR_HOSTS`, and an untrusted host is refused before any request (`isTrustedEndpoint` in `src/llm.ts`).
+- *No cloud call when detection fails* and *overlaps never expose part of a value*: **already fixed in `c3fb3d4`** (R2/R5 failed before that commit). The new end-to-end payload tests A2 (overlap) and A3 (detector down) pass on the current code. They check what the mock providers actually receive, using synthetic data only. Nothing in Part A turned out not to be real.
+
+**Part B, VEZILKA:**
+- `src/llm.ts`: per-model queue (one request at a time), qwen4-* always gets `max_tokens: 32768`, `<think>` is stripped, empty content counts as a failure. Target kinds are cloud / sovereign (the VEZILKA host) / local. `MODE` = SOVEREIGN | HYBRID, and `targetChainFromEnv(mode)`.
+- `src/detectors/gliner.ts` (new): gliner-ner over `/chat/completions`. The labels person/location/email/phone map to our types; "location" counts only when it looks like a street (a number or ул./бул.), so cities are dropped. Score ≥ `GLINER_MIN_SCORE` (0.5). It gets pre-masked text, and entities are located by their text in the original.
+- `src/shield.ts`: `mask()` runs gliner and the LLM in parallel and reports per-detector results (`detectors[]`). Priority is regex > gliner > llm > heuristic, and a longer same-type span containing a shorter one wins (so addresses aren't split).
+- `src/gateway.ts`: fail-closed to VEZILKA/local when *any* detector fails. The response includes `mode`, `detectors`, and `answeredBy.kind`.
+- `src/app.ts` / `src/config.ts` (new): `GET /health`, `GET /api/config` (no URLs/keys). With `LITELLM_BASE_URL` set, legacy `DETECTOR_*` is ignored as a detector but still serves as the local Ollama fallback target.
+- UI: mode badge, sovereign tag, a "Судска одлука" button (synthetic court decision: К.бр. 1187/24, two ЕМБГ, three addresses, five people).
+- `eval/wikiann.ts` (new) + `eval/detectors.ts`; `npm run eval -- --gliner|--qwen|--llm`.
+- Deploy: `Dockerfile`, `.dockerignore`, `docker-compose.yml`, `stack.yml`. `tsx` moved to dependencies (the image runs `tsx src/server.ts`). `.stack-data/` and `eval/.cache/` are gitignored.
+- `f1b0e2f`: Gemini took 47 s on the court sample and the old 25 s timeout × 3 retries meant 79 s before fallback. Now timeouts are not retried in the chain and the cloud timeout is 60 s.
+
+**Eval:**
+- WikiANN mk, 300 rows, PER exact F1: regex+heuristic 28.8% → **+gliner 79.1%** (P 77.1 / R 81.3) → +qwen 61.8% (P 74.7 / R 52.7).
+- Frozen set +gliner: P 97.8% / R 100%, with 2 trap false positives ("Студентите", "4 кат"), not fixed because the set is frozen.
+- Full tables are in STATUS.md.
+
+**Tests:** 52 pass, 0 fail, 1 todo.
+
+**Not done / not verified:**
+- No Docker on this machine, so the image is not built.
+- The `stack.yml` schema is a guess from the brief.
+- Not deployed (as asked).
+- I did not open the UI in a browser; the API fields are verified live.
+
+**Open questions for GPT:**
+1. Review Part B, especially `resolveOverlaps` (the new containment rule plus priority), `enqueue` in `src/llm.ts` (it serializes per process only; VEZILKA's limit is per key across processes), and gliner's location → АДРЕСА rule (`STREET_LIKE` also accepts any digit, hence "4 кат").
+2. Fill `docs/SOLUTION.md` / `docs/pitch.md` from STATUS.md: the WikiANN numbers, models used (gliner-ner + qwen4-14, not Gemma 4 31B), and resolve "[TODO: потврди по интеграција]".
+3. Should GLiNER failures alone trigger fail-closed when the heuristics still ran? Currently yes (the strict reading of "never call the cloud when detection fails").
+4. Is a default `GLINER_MIN_SCORE` of 0.5 right? It wasn't tuned; WikiANN could be used to pick it, since it isn't the frozen set.
+
+**For gugo before the demo:** set `MODE` in `.env`, don't run evals while presenting (VEZILKA 429), and expect Gemini to take about 45 s on the court sample. SOVEREIGN mode avoids Gemini's 503/slow answers.
