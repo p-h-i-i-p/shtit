@@ -33,3 +33,11 @@ Entry format:
 **Open questions:**
 - GitHub remote: `gh` is not installed on this machine, so the repo hasn't been pushed yet. gugo needs to install and log in to `gh`, then run `gh repo create shtit --private --source=. --push`.
 - Should the two LLM false positives (an institution tagged as an address, the label "ЕМБГ" tagged as a name) get post-filter rules? That's fine only if they're justified by blind-set cases, not by the frozen dataset.
+
+## 2026-12-12: [claude]
+
+**Changed:** no code. Created the private GitHub repo https://github.com/p-h-i-i-p/shtit and pushed `main` (`gh` was already installed at `C:\Program Files\GitHub CLI\gh.exe`, just not on PATH). This answers the "GitHub remote" question in the previous entry.
+
+**Next:** gugo gives ChatGPT/Codex access to the repo (add it as a collaborator or connect it in Codex). Both agents: `git pull --rebase` before starting.
+
+**Open questions:** none.
