@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="mk">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Штит — демо</title>
+<style>
+  :root { --bg:#0f1115; --card:#181b22; --line:#2a2f3a; --text:#e7e9ee; --muted:#9aa3b2; --accent:#4f8cff; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.5 system-ui, sans-serif; background:var(--bg); color:var(--text); }
+  header { padding:20px 24px; border-bottom:1px solid var(--line); display:flex; align-items:center; gap:12px; }
+  header h1 { margin:0; font-size:20px; }
+  header span { color:var(--muted); font-size:14px; }
+  main { padding:24px; display:grid; gap:16px; grid-template-columns:1fr 1fr; max-width:1300px; margin:auto; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; }
+  .card h2 { margin:0 0 10px; font-size:13px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  textarea { width:100%; min-height:190px; background:#0b0d11; color:var(--text); border:1px solid var(--line); border-radius:8px; padding:12px; font:inherit; resize:vertical; }
+  .row { display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; }
+  button { background:var(--accent); color:white; border:0; border-radius:8px; padding:9px 14px; font:inherit; cursor:pointer; }
+  button.secondary { background:#2a2f3a; }
+  button:disabled { opacity:.5; cursor:wait; }
+  .out { white-space:pre-wrap; min-height:60px; }
+  mark { border-radius:4px; padding:0 3px; color:#0b0d11; }
+  .t-ЕМБГ,.t-ЕДБ { background:#ff8a8a; } .t-IBAN,.t-КАРТИЧКА { background:#ffc46b; }
+  .t-ТЕЛЕФОН,.t-ЕМАИЛ { background:#8be0a4; } .t-ИМЕ { background:#9cc3ff; }
+  .t-АДРЕСА { background:#d4a8ff; } .t-ОРГАНИЗАЦИЈА,.t-РЕГИСТАРСКА { background:#7fe3e0; }
+  .ph { background:#2a2f3a; color:#9cc3ff; border-radius:4px; padding:0 3px; font-family:ui-monospace,monospace; font-size:13px; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  td { border-top:1px solid var(--line); padding:6px 4px; }
+  td:first-child { font-family:ui-monospace,monospace; color:#9cc3ff; }
+  .meta { color:var(--muted); font-size:13px; margin-top:8px; }
+  .full { grid-column:1 / -1; }
+  .md { white-space:normal; }
+  .md hr { border:0; border-top:1px solid var(--line); margin:12px 0; }
+  .md h3 { margin:10px 0 4px; font-size:15px; }
+  .md ul { margin:4px 0; padding-left:22px; }
+  .blank { background:#ffd84d; color:#0b0d11; border-radius:4px; padding:0 3px; cursor:text; outline:none; }
+  .blank:hover { box-shadow:0 0 0 2px #ffe68a; }
+  .blank.editing { background:#fff3b0; box-shadow:0 0 0 2px #ffd84d; }
+  .blank.filled { background:#8be0a4; cursor:pointer; }
+  .note { margin-top:10px; font-size:13px; color:#ffd84d; }
+  .note.done { color:#8be0a4; }
+  .tag { display:inline-block; border-radius:4px; padding:0 5px; font-size:12px; background:#2a2f3a; color:var(--text); }
+  .tag.local { background:#1f3b2a; color:#8be0a4; } .tag.cloud { background:#1f2c45; color:#9cc3ff; } .tag.fail { background:#3b1f1f; color:#ff8a8a; }
+  @media (max-width:900px){ main{grid-template-columns:1fr;} }
+</style>
+</head>
+<body>
+<header><h1>🛡️ Штит</h1><span>личните податоци остануваат дома — до моделот оди само маскиран текст</span></header>
+<main>
+  <section class="card full">
+    <h2>1 · Оригинален текст (корисник)</h2>
+    <textarea id="input">Здраво, јас сум Марија Петровска, ЕМБГ 1503995455124, живеам на ул. Партизански Одреди бр. 21, Скопје. Мојата сметка е MK07 2501 2000 0058 984, а телефон 070 123 456. Напиши ми барање до банката за одложено плаќање на кредитот, и спомни дека фирмата Петровски Транс ДООЕЛ (ЕДБ 4030998123456) ќе гарантира.</textarea>
+    <div class="row">
+      <button id="btnMask">Маскирај</button>
+      <button id="btnChat">Испрати преку Штит →</button>
+      <button class="secondary" id="btnSample">Друг пример</button>
+    </div>
+  </section>
+  <section class="card"><h2>2 · Што пронајде Штит</h2><div id="highlighted" class="out"></div><div id="meta" class="meta"></div></section>
+  <section class="card"><h2>3 · Што гледа моделот</h2><div id="masked" class="out"></div></section>
+  <section class="card"><h2>Мапа (останува локално)</h2><table id="map"></table></section>
+  <section class="card"><h2>4 · Одговор со вратени вредности</h2><div id="answer" class="out md"></div><div id="unfilledNote" class="note" hidden></div><div id="answerMeta" class="meta"></div></section>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => s.replace(/[&<>]/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;" }[c]));
+const samples = [
+  $("input").value,
+  "Пациентот Горан Стојановски (роден 02.07.1988, ЕМБГ 0207988450018) е примен на Клиника за кардиологија. Контакт: goran.stojanovski@gmail.com, +389 75 222 333. Адреса: ул. Илинденска 45, Тетово. Сумирај ја состојбата за лекарот.",
+  "Возилото OH 4521 AB е во сопственост на Елена Трајковска. Плаќање со картичка 4111 1111 1111 1111. Напиши жалба до осигурителната компанија.",
+];
+let si = 0;
+$("btnSample").onclick = () => { si = (si + 1) % samples.length; $("input").value = samples[si]; };
+
+function render(text, spans) {
+  let out = "", cur = 0;
+  for (const s of spans) {
+    out += esc(text.slice(cur, s.start)) + `<mark class="t-${s.type}" title="${s.type} · ${s.source}">${esc(s.text)}</mark>`;
+    cur = s.end;
+  }
+  return out + esc(text.slice(cur));
+}
+const phs = (t) => esc(t).replace(/\[[^\]\s]+_\d+\]/g, (m) => `<span class="ph">${m}</span>`);
+
+function show(d) {
+  $("highlighted").innerHTML = render($("input").value, d.spans);
+  $("masked").innerHTML = phs(d.masked);
+  $("map").innerHTML = Object.entries(d.map).map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join("") || "<tr><td>—</td></tr>";
+  $("meta").textContent = `${d.spans.length} податоци · ${d.ms} ms · детектор LLM: ${d.llmUsed ? "вклучен" : "исклучен"}${d.llmError ? " (" + d.llmError + ")" : ""}`;
+}
+async function post(url) {
+  const r = await fetch(url, { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ text: $("input").value }) });
+  return r.json();
+}
+async function busy(fn) {
+  document.querySelectorAll("button").forEach((b) => (b.disabled = true));
+  try { await fn(); } finally { document.querySelectorAll("button").forEach((b) => (b.disabled = false)); }
+}
+// ---- answer: basic markdown + the model's own blanks ([Внесете ...]) highlighted and editable ----
+// Same rule as findUnfilled() in src/shield.ts: brackets with a letter inside, not a markdown link.
+const BLANK_RE = /\[([^\[\]\n]*\p{L}[^\[\]\n]*)\](?!\()/gu;
+
+function inline(s) {
+  return s
+    .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+    .replace(/__(.+?)__/g, "<strong>$1</strong>")
+    .replace(/(^|[^*\p{L}])\*(?!\s)([^*\n]+?)\*(?!\*)/gu, "$1<em>$2</em>");
+}
+
+function renderMarkdown(text) {
+  const blanks = [];
+  const safe = esc(text).replace(BLANK_RE, (m, inner) => {
+    if (inner.trim().length < 2) return m; // "[x]" checkbox
+    blanks.push(m);
+    return `\u0000${blanks.length - 1}\u0000`;
+  });
+  let html = "", inList = false;
+  const closeList = () => { if (inList) { html += "</ul>"; inList = false; } };
+  for (const line of safe.split(/\r?\n/)) {
+    let m;
+    if (/^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/.test(line)) { closeList(); html = html.replace(/<br>$/, "") + "<hr>"; }
+    else if ((m = line.match(/^\s*#{1,4}\s+(.*)$/))) { closeList(); html += `<h3>${inline(m[1])}</h3>`; }
+    else if ((m = line.match(/^\s*[-*•]\s+(.*)$/))) { if (!inList) { html += "<ul>"; inList = true; } html += `<li>${inline(m[1])}</li>`; }
+    else { closeList(); html += inline(line) + "<br>"; }
+  }
+  closeList();
+  return html.replace(/\u0000(\d+)\u0000/g, (_, i) =>
+    `<span class="blank" tabindex="0" data-orig="${blanks[i].replace(/"/g, "&quot;")}" title="Кликни за да пополниш">${blanks[i]}</span>`);
+}
+
+function updateNote() {
+  const total = $("answer").querySelectorAll(".blank").length;
+  const left = $("answer").querySelectorAll(".blank:not(.filled)").length;
+  const note = $("unfilledNote");
+  note.hidden = total === 0;
+  note.classList.toggle("done", left === 0);
+  note.textContent = left === 0 ? "Сите полиња се пополнети ✓" : `Пополни рачно: ${left} ${left === 1 ? "поле" : "полиња"}`;
+}
+
+function startEdit(el) {
+  if (el.isContentEditable) return;
+  el.dataset.prev = el.textContent;
+  el.contentEditable = "true";
+  el.classList.add("editing");
+  if (!el.classList.contains("filled")) el.textContent = "";
+  el.focus();
+  const r = document.createRange(); r.selectNodeContents(el);
+  const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
+}
+function endEdit(el, cancel) {
+  el.contentEditable = "false";
+  el.classList.remove("editing");
+  const v = el.textContent.trim();
+  if (cancel) el.textContent = el.dataset.prev; // back to what it was before this edit
+  else if (!v || v === el.dataset.orig) { el.textContent = el.dataset.orig; el.classList.remove("filled"); }
+  else { el.textContent = v; el.classList.add("filled"); }
+  updateNote();
+}
+$("answer").addEventListener("click", (e) => { const el = e.target.closest(".blank"); if (el) startEdit(el); });
+$("answer").addEventListener("keydown", (e) => {
+  const el = e.target.closest(".blank");
+  if (!el) return;
+  if (!el.isContentEditable && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); startEdit(el); }
+  else if (el.isContentEditable && e.key === "Enter") { e.preventDefault(); el.blur(); }
+  else if (el.isContentEditable && e.key === "Escape") { endEdit(el, true); }
+});
+$("answer").addEventListener("focusout", (e) => { const el = e.target.closest(".blank"); if (el && el.isContentEditable) endEdit(el, false); });
+
+function showAnswer(text) {
+  $("answer").innerHTML = renderMarkdown(text);
+  updateNote();
+}
+function clearAnswer(msg = "") { $("answer").textContent = msg; $("unfilledNote").hidden = true; $("answerMeta").innerHTML = ""; }
+
+// "LLM 503: ..." -> "503", "LLM timeout after ..." -> "timeout", "LLM unreachable" -> "недостапен"
+const why = (err = "") => /LLM (\d{3})/.exec(err)?.[1] ?? (/timeout/i.test(err) ? "timeout" : /unreachable/i.test(err) ? "недостапен" : "грешка");
+function showAnswerMeta(d) {
+  const parts = (d.attempts ?? []).filter((a) => !a.ok).map((a) =>
+    `<span class="tag fail">${esc(a.model)} зафатен (${esc(why(a.error))}${a.retries ? `, ${a.retries}× повторно` : ""})</span>`);
+  if (d.answeredBy) {
+    const by = d.answeredBy, ok = (d.attempts ?? []).find((a) => a.ok);
+    const where = by.local ? "локален модел, на овој лаптоп" : "облак";
+    const retry = ok?.retries ? ` · по ${ok.retries}× повторно` : "";
+    parts.push(`одговори <span class="tag ${by.local ? "local" : "cloud"}">${esc(by.model)} · ${where}</span>${retry}`);
+  }
+  $("answerMeta").innerHTML = parts.join(" → ") + (d.ms != null ? ` · ${(d.ms / 1000).toFixed(1)} s` : "");
+}
+
+$("btnMask").onclick = () => busy(async () => { show(await post("/api/mask")); clearAnswer(); });
+$("btnChat").onclick = () => busy(async () => {
+  clearAnswer("…");
+  const d = await post("/api/chat");
+  if (d.error) { clearAnswer("Грешка: " + d.error); showAnswerMeta(d); return; }
+  show(d);
+  showAnswer(d.answer);
+  showAnswerMeta(d);
+});
+</script>
+</body>
+</html>
