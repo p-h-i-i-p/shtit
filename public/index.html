@@ -114,6 +114,7 @@
   body.is-busy .btn[data-busy] .spinner { display:inline-block; }
   @keyframes spin { to { transform:rotate(360deg); } }
   #status { font-size:13px; color:var(--chrome-2); margin-left:auto; }
+  .demo-note { flex-basis:100%; margin:0; font-size:13px; color:var(--chrome-2); }
 
   /* workspace: paper documents on the desk */
   .workspace { display:grid; grid-template-columns:1fr 1fr; gap:18px; height:calc(100vh - 72px); min-height:420px; }
@@ -258,6 +259,7 @@
       </div>
     </div>
     <span id="status" role="status" aria-live="polite"></span>
+    <p id="demoNote" class="demo-note" hidden>Ова е јавно демо без јазичен модел: маскирањето работи со правилата (ЕМБГ, IBAN, телефони, адреси, имиња). Детекторот gliner-ner и одговорот од qwen4-14 работат во тимската инсталација на VEZILKA.</p>
   </div>
 
   <div class="workspace" id="results">
@@ -422,6 +424,14 @@ fetch("/api/config").then((r) => r.json()).then((c) => {
   if (!det) b.className = "rules";
   b.textContent = `${c.mode} · детектор: ${det || "само правила"}`;
   b.title = c.mode === "SOVEREIGN" ? "Целта е моделот на VEZILKA (qwen) или локален модел." : "Маскираниот текст може да оди до модел во облак.";
+  // public demo without model keys: masking works, sending to a model does not
+  if (!c.targets || c.targets.length === 0) {
+    b.textContent = "Јавно демо · само правила, без модел";
+    const chat = $("btnChat");
+    chat.dataset.off = "1"; chat.disabled = true;
+    chat.title = "Испраќањето до модел работи само во тимската инсталација на VEZILKA.";
+    $("demoNote").hidden = false;
+  }
 }).catch(() => { $("modeBadge").className = "rules"; $("modeBadge").textContent = "Конфигурацијата не е достапна"; });
 
 function render(text, spans) {
@@ -523,7 +533,7 @@ async function busy(btn, fn, label) {
   try { await fn(); }
   catch (e) { $("status").textContent = "Грешка: " + (e?.message ?? e); return; }
   finally {
-    document.querySelectorAll(".toolbar .btn").forEach((b) => (b.disabled = false));
+    document.querySelectorAll(".toolbar .btn").forEach((b) => (b.disabled = !!b.dataset.off));
     document.body.classList.remove("is-busy");
     delete btn.dataset.busy;
     $("results").removeAttribute("aria-busy");
